@@ -297,7 +297,6 @@ textarea {
 
 input:focus,
 .game-fields select:focus,
-.game-login .mhy-event-login-uid .mhy-event-login-uid__form .mhy-event-login-input:focus-within,
 textarea:focus {
   border-color: #2563eb;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
@@ -375,115 +374,6 @@ textarea.invalid {
   accent-color: #111827;
 }
 
-/* The provider owns the inputs. Keep its form in the same column as the steps. */
-.game-login .mhy-event-login-modal,
-.game-login .mhy-event-login-modal .mhy-event-login-modal__content {
-  display: block;
-  position: static;
-  transform: none;
-  font: inherit;
-  width: 100%;
-  height: auto;
-  max-height: none;
-  padding: 0;
-  overflow: visible;
-  background: none;
-}
-
-.game-login .mhy-event-login-modal__close,
-.game-login .mhy-event-login-uid__tip:empty,
-.game-login .mhy-event-login-select {
-  display: none;
-}
-
-.game-login .mhy-event-login .mhy-event-login-uid,
-.game-login .mhy-event-login .mhy-event-login-uid__form {
-  width: 100%;
-  height: auto;
-  overflow: visible;
-}
-
-.game-login .mhy-event-login-uid__tip,
-.game-login .mhy-event-login-uid__tip p {
-  color: #64748b;
-  font-size: 0.85rem;
-  line-height: 1.5;
-}
-
-.game-login .mhy-event-login-uid__form .mhy-event-login-input {
-  border: 1px solid #cbd5e1;
-  border-radius: 10px;
-  width: 100%;
-  height: 50px;
-  overflow: hidden;
-  margin: 0 0 16px;
-}
-
-.game-login .mhy-event-login-input input {
-  font: inherit;
-  font-size: 1rem;
-  color: #111827;
-  padding: 0 12px;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  box-shadow: none;
-}
-
-.game-login .mhy-event-login-uid input::placeholder {
-  color: #94a3b8;
-}
-
-.game-login .mhy-event-login-input input:disabled {
-  background: #f8fafc;
-  cursor: not-allowed;
-}
-
-.game-login .mhy-event-login-input input:has(+ .mhy-event-login-input__btn) {
-  padding-right: 110px;
-}
-
-.game-login .mhy-event-login-input .mhy-event-login-input__btn {
-  color: #111827;
-  font-size: 0.85rem;
-  line-height: 1.25;
-  height: 100%;
-  width: 105px;
-}
-
-.game-login .mhy-event-login--sea .mhy-event-login-input__btn {
-  font-size: 0.75rem;
-  text-align: center;
-  padding-inline: 4px;
-}
-
-.game-login .mhy-event-login-uid .mhy-event-login-uid__submit {
-  margin: 0;
-  width: 100%;
-  height: 44px;
-  line-height: 44px;
-  background: #111827;
-  color: white;
-  font-size: 1rem;
-  font-weight: 700;
-  border-radius: 10px;
-}
-
-.game-login [role="button"]:focus-visible {
-  outline: 2px solid #2563eb;
-  outline-offset: -3px;
-}
-
-.game-login [role="button"][aria-busy="true"],
-.game-login [role="button"][aria-disabled="true"] {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.login-notice {
-  margin: 10px 0 0;
-  color: #111827;
-}
 @container (max-width: 440px) {
   .game-fields {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);

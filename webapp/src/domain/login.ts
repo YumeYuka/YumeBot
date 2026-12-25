@@ -1,13 +1,11 @@
 export const games = [
-  { name: "原神", id: "hk4e", level: "冒险等阶", menu: "派蒙菜单" },
+  { name: "原神", id: "hk4e" },
   {
     name: "崩坏：星穹铁道",
     id: "hkrpg",
-    level: "开拓等级",
-    menu: "游戏内的手机菜单",
   },
-  { name: "绝区零", id: "nap", level: "绳网等级", menu: "个人主页" },
-  { name: "崩坏3", id: "bh3", level: "舰长等级", menu: "舰长信息页" },
+  { name: "绝区零", id: "nap" },
+  { name: "崩坏3", id: "bh3" },
 ] as const;
 
 export type Game = (typeof games)[number];
@@ -54,20 +52,11 @@ export function bundledRegions(gameBiz: string): Region[] {
   return regions[gameBiz].map(([region, region_name]) => ({ region, region_name }));
 }
 
-export function loginOptions(game: Game, isSea: boolean) {
+export function regionQuery(game: Game, international: boolean) {
   return {
-    gameBiz: game.id + (isSea ? "_global" : "_cn"),
-    host: { cn: "mihoyo", sea: "hoyoverse" },
-    lang: isSea ? "en-us" : "zh-cn",
-    isSea,
-    environment: "production",
-  };
-}
-
-export function completionEvent() {
-  return {
-    schemaVersion: 1,
-    event: "mihoyo_uid_verified",
-    verifiedAt: new Date().toISOString(),
+    sea: international ? "os" : "cn",
+    game_biz: game.id + (international ? "_global" : "_cn"),
   } as const;
 }
+
+export type RegionQuery = ReturnType<typeof regionQuery>;

@@ -5,7 +5,7 @@ import MihoyoVerifier from "./MihoyoVerifier";
 verifierRegistry.register({
   id: "mihoyo",
   title: "米哈游 UID 验证",
-  description: "使用游戏角色 UID 和短信验证码登录",
+  description: "暂不可用",
   component: MihoyoVerifier,
 });
 

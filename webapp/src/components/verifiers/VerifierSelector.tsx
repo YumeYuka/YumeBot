@@ -32,7 +32,7 @@ export default function VerifierSelector({
   const verifiers = useMemo(() => verifierRegistry.getAll(), []);
   const defaultVerifier =
     verifiers.find((verifier) => verifier.id === DEFAULT_VERIFIER_ID) ?? verifiers[0];
-  const [activeTitle, setActiveTitle] = useState(defaultVerifier?.title ?? "");
+  const [activeId, setActiveId] = useState(defaultVerifier?.id ?? "");
 
   if (verifiers.length === 0) {
     return <p>暂无可用的验证方式</p>;
@@ -41,14 +41,14 @@ export default function VerifierSelector({
   const items = verifiers.map((v) => ({
     title: v.title,
     content: v.description ?? v.title,
-    active: v.title === activeTitle,
+    active: v.id === activeId,
   }));
 
-  const activeVerifier = verifiers.find((v) => v.title === activeTitle) ?? verifiers[0];
+  const activeVerifier = verifiers.find((v) => v.id === activeId) ?? verifiers[0];
 
-  const selectVerifier = (title: string) => {
-    if (title === activeTitle) return;
-    setActiveTitle(title);
+  const selectVerifier = (id: string) => {
+    if (id === activeId || !verifiers.some((v) => v.id === id)) return;
+    setActiveId(id);
     onVerificationReset();
   };
 
@@ -59,7 +59,7 @@ export default function VerifierSelector({
           <span className="verifier-view-trigger-icon" aria-hidden="true">
             <Icon icon={getVerifierIcon(activeVerifier.id)} iconLibrary="lucide" size={15} />
           </span>
-          <span className="verifier-view-trigger-label">{activeTitle}</span>
+          <span className="verifier-view-trigger-label">{activeVerifier.title}</span>
         </div>
         <div className="verifier-view-trigger-arrow" aria-hidden="true">
           <span className="verifier-view-trigger-chevron" />
@@ -70,8 +70,8 @@ export default function VerifierSelector({
           <DropdownMenuItem
             key={v.id}
             className="verifier-view-item"
-            isSelected={v.title === activeTitle}
-            onSelect={() => selectVerifier(v.title)}
+            isSelected={v.id === activeId}
+            onSelect={() => selectVerifier(v.id)}
           >
             <span className="verifier-view-item-content">
               <span className="verifier-view-item-icon" aria-hidden="true">
@@ -99,6 +99,7 @@ export default function VerifierSelector({
             onVerified={onVerified}
             verified={verified}
             verifierSelector={verifierSelector}
+            selectVerifier={selectVerifier}
           />
         </View>
       ))}
