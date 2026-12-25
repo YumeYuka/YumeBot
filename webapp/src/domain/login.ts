@@ -1,26 +1,26 @@
-const token = /^[a-f0-9]{32}$/;
+export const games = [
+  { name: "原神", id: "hk4e", level: "冒险等阶" },
+  { name: "崩坏：星穹铁道", id: "hkrpg", level: "开拓等级" },
+  { name: "绝区零", id: "nap", level: "绳网等级" },
+  { name: "崩坏3", id: "bh3", level: "舰长等级" },
+] as const;
 
-export type LoginTicket = { event: "uid_login_ticket"; state: string; ticket: string };
+export type Game = (typeof games)[number];
 
-export function requestState(url: URL) {
-  const state = url.searchParams.get("state");
-  return state && token.test(state) ? state : undefined;
+export function loginOptions(game: Game, isSea: boolean) {
+  return {
+    gameBiz: game.id + (isSea ? "_global" : "_cn"),
+    host: { cn: "mihoyo", sea: "hoyoverse" },
+    lang: isSea ? "en-us" : "zh-cn",
+    isSea,
+    environment: "production",
+  };
 }
 
-export function loginRequest(url: URL, endpoint?: string) {
-  const state = requestState(url);
-  if (!state || url.searchParams.get("login") === "off") return null;
-  const ticket = new URLSearchParams(url.hash.slice(1)).get("ticket");
-  if (ticket !== null) {
-    if (!token.test(ticket)) return null;
-    const payload: LoginTicket = { event: "uid_login_ticket", state, ticket };
-    return { payload };
-  }
-
-  if (!endpoint || !URL.canParse(endpoint)) return null;
-  const destination = new URL(endpoint);
-  if (destination.protocol !== "https:" || destination.username || destination.password)
-    return null;
-  destination.searchParams.set("state", state);
-  return { href: destination.href };
+export function completionEvent() {
+  return {
+    schemaVersion: 1,
+    event: "mihoyo_uid_verified",
+    verifiedAt: new Date().toISOString(),
+  } as const;
 }
