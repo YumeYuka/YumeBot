@@ -11,6 +11,7 @@ constexpr int k_quiz_max_score = 100;
 
 auto is_verify_event(std::string_view event) -> bool {
     return event == "github_join_request_verified"
+        || event == "mihoyo_uid_verified"
         || event == "core_dev_links_verified"
         || event == "quiz_verified";
 }

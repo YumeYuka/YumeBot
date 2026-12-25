@@ -113,21 +113,25 @@ export default function SshSignatureVerifier({
         verifierSelector={verifierSelector}
         intro={
           <>
-            请先完成
+            使用 GitHub 账号绑定的 SSH
+            密钥对页面生成的随机挑战进行签名，签名验证通过即可证明你拥有该 GitHub
+            账号。开始前请先完成
             <Tooltip
               title="SSH 环境配置"
-              description="开始验证前，请先确认你已在本机生成 SSH 密钥并将公钥添加到 GitHub"
+              description="开始验证前，请先确认你已在本机生成 SSH 密钥，并将公钥添加到 GitHub 账号"
               cta="查看 GitHub SSH 配置指南"
               href="https://docs.github.com/zh/authentication/connecting-to-github-with-ssh/generating-a-new-ssh-key-and-adding-it-to-the-ssh-agent"
             >
               SSH 环境配置
             </Tooltip>
-            ，再用你的 GitHub SSH 密钥签名。
+            ；验证过程只在本机签名，不会上传私钥。
           </>
         }
       >
         <Steps.Item title="输入 GitHub 用户名">
-          <p className="field-help">填写你的 GitHub 用户名（不带 @）。</p>
+          <p className="field-help">
+            填写你的 GitHub 用户名（不带 @），我们会读取该账号公开的 SSH 公钥用于验签。
+          </p>
           <input
             value={githubUsername}
             onChange={(e) => setGithubUsername(e.target.value)}
@@ -138,9 +142,11 @@ export default function SshSignatureVerifier({
           />
         </Steps.Item>
 
-        <Steps.Item title="执行签名命令">
+        <Steps.Item title="用 SSH 私钥签名随机挑战">
           <p className="field-help">
-            在本机终端运行以下命令对随机内容签名,需要将私钥路径替换为真实路径
+            下方命令已包含当前随机挑战（10
+            分钟内有效，过期请刷新页面重新生成）。请将命令中的私钥路径替换为你本机真实的 SSH
+            私钥路径，在终端执行后复制终端输出的签名结果。
           </p>
           <CodeGroup dropdown initialSelectedTab={0}>
             <CodeBlock filename="Bash" icon="terminal" language="bash">
@@ -152,8 +158,10 @@ export default function SshSignatureVerifier({
           </CodeGroup>
         </Steps.Item>
 
-        <Steps.Item title="粘贴签名结果">
-          <p className="field-help">把完整签名文本粘贴到下方文本框。</p>
+        <Steps.Item title="粘贴 SSH 签名结果">
+          <p className="field-help">
+            将终端输出的完整签名（以 -----BEGIN SSH SIGNATURE----- 开头）粘贴到下方文本框。
+          </p>
           <textarea
             value={signature}
             onChange={(e) => setSignature(e.target.value)}
@@ -163,8 +171,8 @@ export default function SshSignatureVerifier({
           />
         </Steps.Item>
 
-        <Steps.Item title="">
-          <p className="field-help">确认输入无误后执行签名校验</p>
+        <Steps.Item title="提交验证">
+          <p className="field-help">确认用户名和签名无误后提交验证。</p>
           <VerificationButton
             verified={verified}
             checking={status === "loading"}

@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     proxy: {
-      "^/api/regions$": "http://127.0.0.1:8791",
+      "^/api/": "http://127.0.0.1:8791",
     },
   },
   fmt: {},

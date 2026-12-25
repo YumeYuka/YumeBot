@@ -674,9 +674,10 @@ auto VerificationService::handle_web_app_data(
             .until_date = 0,
         });
         Log::Info(
-            "New member verification passed: chat={}, user={}, github={}",
+            "New member verification passed: chat={}, user={}, event={}, github={}",
             pending->chat_id,
             pending->user_id,
+            payload.event.value_or(""),
             payload.github_username.value_or("")
         );
     } else if (!pending->test_only) {
@@ -686,16 +687,18 @@ auto VerificationService::handle_web_app_data(
         });
         pending_.mark_approved(pending->user_id);
         Log::Info(
-            "Join request approved: chat={}, user={}, github={}",
+            "Join request approved: chat={}, user={}, event={}, github={}",
             pending->chat_id,
             pending->user_id,
+            payload.event.value_or(""),
             payload.github_username.value_or("")
         );
     } else {
         Log::Info(
-            "Verification test passed: chat={}, user={}, github={}",
+            "Verification test passed: chat={}, user={}, event={}, github={}",
             pending->chat_id,
             pending->user_id,
+            payload.event.value_or(""),
             payload.github_username.value_or("")
         );
     }
@@ -723,8 +726,9 @@ auto VerificationService::handle_web_app_data(
     }
 
     Log::Info(
-        "Verification completed: userId={}, github={}, testOnly={}",
+        "Verification completed: userId={}, event={}, github={}, testOnly={}",
         user_id,
+        payload.event.value_or(""),
         payload.github_username.value_or(""),
         pending->test_only
     );

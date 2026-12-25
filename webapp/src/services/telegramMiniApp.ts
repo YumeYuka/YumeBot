@@ -11,15 +11,17 @@ import {
   sendData,
 } from "@telegram-apps/sdk";
 
-export type TelegramVerificationPayload = {
-  schemaVersion: 1;
-  event: "github_join_request_verified";
-  githubUsername?: string;
-  challenge: string;
-  verifiedAt: string;
-  telegramStartParam?: string;
-  telegramUserId?: string;
-};
+export type TelegramVerificationPayload =
+  | {
+      schemaVersion: 1;
+      event: "github_join_request_verified";
+      githubUsername?: string;
+      challenge: string;
+      verifiedAt: string;
+      telegramStartParam?: string;
+      telegramUserId?: string;
+    }
+  | { schemaVersion: 1; event: "mihoyo_uid_verified"; verifiedAt: string };
 
 export function initializeTelegramMiniApp() {
   try {
