@@ -7,10 +7,16 @@ on:
       - Moe
     tags:
       - 'v*'
+    paths-ignore:
+      - 'webapp/**'
+      - '.github/workflows/deploy-webapp.yml'
   pull_request:
     branches:
       - main
       - Moe
+    paths-ignore:
+      - 'webapp/**'
+      - '.github/workflows/deploy-webapp.yml'
   workflow_dispatch:
 
 env:

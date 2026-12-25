@@ -3,6 +3,7 @@
 .idea/
 .cursor/
 .vscode/
+webapp/
 build/
 out/
 config.conf
