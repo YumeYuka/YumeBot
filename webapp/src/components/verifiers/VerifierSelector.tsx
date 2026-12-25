@@ -1,13 +1,7 @@
 import { useMemo, useState } from "react";
 import { verifierRegistry } from "./registry";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  Icon,
-  View,
-} from "@mintlify/components";
+import { View } from "@mintlify/components";
+import VerifierDropdown from "./VerifierDropdown";
 import "./register";
 
 const DEFAULT_VERIFIER_ID = "mihoyo";
@@ -44,8 +38,6 @@ export default function VerifierSelector({
     active: v.id === activeId,
   }));
 
-  const activeVerifier = verifiers.find((v) => v.id === activeId) ?? verifiers[0];
-
   const selectVerifier = (id: string) => {
     if (id === activeId || !verifiers.some((v) => v.id === id)) return;
     setActiveId(id);
@@ -53,41 +45,17 @@ export default function VerifierSelector({
   };
 
   const verifierSelector = verifiers.length > 1 && (
-    <DropdownMenu>
-      <DropdownMenuTrigger aria-label="切换验证方式" className="verifier-view-trigger">
-        <div className="verifier-view-trigger-main">
-          <span className="verifier-view-trigger-icon" aria-hidden="true">
-            <Icon icon={getVerifierIcon(activeVerifier.id)} iconLibrary="lucide" size={15} />
-          </span>
-          <span className="verifier-view-trigger-label">{activeVerifier.title}</span>
-        </div>
-        <div className="verifier-view-trigger-arrow" aria-hidden="true">
-          <span className="verifier-view-trigger-chevron" />
-        </div>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="verifier-view-menu" sideOffset={8}>
-        {verifiers.map((v) => (
-          <DropdownMenuItem
-            key={v.id}
-            className="verifier-view-item"
-            isSelected={v.id === activeId}
-            onSelect={() => selectVerifier(v.id)}
-          >
-            <span className="verifier-view-item-content">
-              <span className="verifier-view-item-icon" aria-hidden="true">
-                <Icon icon={getVerifierIcon(v.id)} iconLibrary="lucide" size={16} />
-              </span>
-              <span className="verifier-view-item-copy">
-                <span className="verifier-view-item-title">{v.title}</span>
-                {v.description && (
-                  <span className="verifier-view-item-description">{v.description}</span>
-                )}
-              </span>
-            </span>
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <VerifierDropdown
+      label="切换验证方式"
+      value={activeId}
+      onChange={selectVerifier}
+      options={verifiers.map((v) => ({
+        value: v.id,
+        title: v.title,
+        icon: getVerifierIcon(v.id),
+        description: v.description,
+      }))}
+    />
   );
 
   return (

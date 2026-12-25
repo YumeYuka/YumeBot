@@ -2,8 +2,27 @@ import { useEffect, useMemo, useState } from "react";
 import { Steps } from "@mintlify/components";
 import { bundledRegions, games, regionQuery, type Game } from "../../domain/login";
 import { loadRegions } from "../../services/mihoyo";
+import VerifierDropdown from "./VerifierDropdown";
 import VerifierLayout from "./VerifierLayout";
 import type { VerifierProps } from "./types";
+
+const gameIcons: Record<Game["id"], string> = {
+  hk4e: "sparkles",
+  hkrpg: "train-front",
+  nap: "radio",
+  bh3: "zap",
+};
+
+const gameOptions = games.map((game) => ({
+  value: game,
+  title: game.name,
+  icon: gameIcons[game.id],
+}));
+
+const zoneOptions = [
+  { value: false, title: "国服", icon: "map-pin" },
+  { value: true, title: "国际服", icon: "globe" },
+];
 
 const serverHints: Record<string, string> = {
   hk4e_cn: "TapTap 或 PSN 账号选「天空岛」，哔哩哔哩或小米账号选「世界树」。",
@@ -44,32 +63,21 @@ export default function MihoyoVerifier({ title, verifierSelector, selectVerifier
       intro="米哈游验证暂不可用。你可以使用 GitHub SSH 完成入群验证。"
     >
       <Steps.Item title="选择游戏和区服">
-        <div className="game-fields">
-          <label>
-            <span className="field-help">游戏</span>
-            <select
-              value={game.id}
-              onChange={(event) =>
-                selectGame(games.find((item) => item.id === event.target.value) ?? games[0], isSea)
-              }
-            >
-              {games.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span className="field-help">区服</span>
-            <select
-              value={isSea ? "os" : "cn"}
-              onChange={(event) => selectGame(game, event.target.value === "os")}
-            >
-              <option value="cn">国服</option>
-              <option value="os">国际服</option>
-            </select>
-          </label>
+        <div className="game-fields game-pickers">
+          <VerifierDropdown
+            field
+            label="游戏"
+            options={gameOptions}
+            value={game}
+            onChange={(nextGame) => selectGame(nextGame, isSea)}
+          />
+          <VerifierDropdown
+            field
+            label="区服"
+            options={zoneOptions}
+            value={isSea}
+            onChange={(sea) => selectGame(game, sea)}
+          />
         </div>
       </Steps.Item>
       <Steps.Item title="选择服务器">
