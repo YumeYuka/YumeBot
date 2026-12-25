@@ -282,6 +282,7 @@ body {
 
 .otp-input {
   display: grid;
+  width: 100%;
   grid-template-columns: repeat(3, minmax(0, 1fr)) auto repeat(3, minmax(0, 1fr));
   align-items: center;
   gap: clamp(4px, 2cqi, 14px);
