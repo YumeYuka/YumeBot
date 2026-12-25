@@ -27,7 +27,7 @@ function galgameAssetsPlugin(): Plugin {
               return {
                 game: gameDirectory.name,
                 character: fileStem.replace(/\d+$/, "").trim(),
-                imageSrc: `/Gal/${encodeURIComponent(gameDirectory.name)}/${encodeURIComponent(entry.name)}`,
+                imageSrc: `Gal/${encodeURIComponent(gameDirectory.name)}/${encodeURIComponent(entry.name)}`,
               };
             }),
         );
@@ -38,6 +38,7 @@ function galgameAssetsPlugin(): Plugin {
 }
 
 export default defineConfig({
+  base: `${process.env.PAGES_BASE_PATH ?? ""}/`,
   plugins: [galgameAssetsPlugin(), react(), tailwindcss()],
   fmt: {},
   lint: { options: { typeAware: true, typeCheck: true } },

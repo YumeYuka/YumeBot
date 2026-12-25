@@ -66,6 +66,7 @@ export const galgameAssets: readonly GalgameAsset[] = scannedAssets.map((asset) 
   const metadata = GAME_METADATA[asset.game];
   return {
     ...asset,
+    imageSrc: import.meta.env.BASE_URL + asset.imageSrc,
     game: metadata?.title ?? asset.game,
     company: metadata?.company,
   };

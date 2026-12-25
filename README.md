@@ -12,7 +12,7 @@ vp install --frozen-lockfile
 vp dev
 ```
 
-在 `webapp/` 下运行 `vp check`、`vp test run` 和 `vp run build`。构建产物在 `webapp/dist/`，需部署到 HTTPS 站点根目录。浏览器可预览页面，回传结果需从 Telegram 的验证按钮打开。
+在 `webapp/` 下运行 `vp check`、`vp test run` 和 `vp run build`。构建产物在 `webapp/dist/`。工作流会从 GitHub Pages 读取部署路径，兼容 `/YumeBot/` 和自定义域名根目录。浏览器可预览页面，回传结果需从 Telegram 的验证按钮打开。
 
 向 `Moe` 推送前端或部署工作流的改动时，`Deploy webapp` 会发布到 GitHub Pages，也可手动触发。首次部署时，在本仓库的 Settings → Pages 中选择 GitHub Actions，确认原站点已解绑后再绑定 `verify.yumeyuka.moe`。如更换域名，同步更新 `webapp/public/CNAME`、`webapp/index.html` 和 Bot 的 `MINI_APP_URL`（配置文件中为 `mini_app_url`）。
 
