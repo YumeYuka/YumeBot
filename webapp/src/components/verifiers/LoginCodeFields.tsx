@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import VerificationButton from "./VerificationButton";
 
 interface LoginCodeFieldsProps {
   children: ReactNode;
@@ -6,6 +7,7 @@ interface LoginCodeFieldsProps {
   sendLabel: string;
   canSend: boolean;
   canVerify: boolean;
+  verified: boolean;
   checking: boolean;
   onResend: () => void;
 }
@@ -16,10 +18,11 @@ export default function LoginCodeFields({
   sendLabel,
   canSend,
   canVerify,
+  verified,
   checking,
   onResend,
 }: LoginCodeFieldsProps) {
-  if (!children) {
+  if (!children && !verified) {
     return (
       <>
         <p className="field-help">确认角色信息后，向游戏内邮箱发送登录验证码。</p>
@@ -32,19 +35,23 @@ export default function LoginCodeFields({
 
   return (
     <>
-      <p className="field-help" role="status">
-        请输入游戏内邮箱收到的 6 位登录验证码。
-      </p>
-      {children}
-      <div className="otp-actions">
-        {help}
-        <button type="button" disabled={!canSend} onClick={onResend}>
-          {sendLabel}
-        </button>
-      </div>
-      <button type="submit" className="primary-button" disabled={!canVerify}>
-        {checking ? "正在验证…" : "提交验证"}
-      </button>
+      {!verified && (
+        <>
+          <p className="field-help" role="status">
+            请输入游戏内邮箱收到的 6 位登录验证码。
+          </p>
+          {children}
+          <div className="otp-actions">
+            {help}
+            <button type="button" disabled={!canSend} onClick={onResend}>
+              {sendLabel}
+            </button>
+          </div>
+        </>
+      )}
+      <VerificationButton verified={verified} checking={checking} canVerify={canVerify}>
+        提交验证
+      </VerificationButton>
     </>
   );
 }

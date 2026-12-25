@@ -282,32 +282,39 @@ body {
 
 .otp-input {
   display: grid;
-  width: 100%;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 44px)) 8px repeat(3, minmax(0, 44px));
+  justify-content: start;
   align-items: center;
-  gap: clamp(4px, 2cqi, 14px);
+  gap: clamp(4px, 1.75cqi, 7px);
 }
 
 .otp-input::before {
   content: "";
   grid-area: 1 / 4;
-  width: clamp(10px, 3cqi, 18px);
   height: 2px;
   border-radius: 1px;
-  background: #64748b;
+  background: #cbd5e1;
 }
 
 .otp-input input {
   width: 100%;
   min-width: 0;
-  height: clamp(44px, 10cqi, 52px);
+  height: clamp(42px, 13cqi, 48px);
   scroll-margin-block: 110px 150px;
   padding: 0;
   text-align: center;
   font-size: 1.25rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  border-radius: 10px;
+  border-radius: var(--radius-menu, 14px);
+  border-color: #dbe0e7;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 6%);
+}
+
+.otp-input input:focus {
+  border-color: #64748b;
+  box-shadow: 0 0 0 2px rgb(100 116 139 / 14%);
 }
 
 .otp-input input:disabled {
@@ -318,8 +325,7 @@ body {
 .otp-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0 12px;
+  gap: 0 8px;
   margin-block: 8px 12px;
   font-size: 0.875rem;
 }
@@ -327,8 +333,15 @@ body {
 .otp-actions button {
   margin: 0;
   min-height: 40px;
-  color: #475569;
+  color: #111827;
+  font-weight: 600;
   cursor: pointer;
+}
+
+.otp-actions .inline-link {
+  color: #64748b;
+  font-weight: 400;
+  text-decoration: none;
 }
 
 .otp-actions button:hover:not(:disabled) {

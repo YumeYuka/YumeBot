@@ -13,6 +13,7 @@ import {
 import { parseSshSignature, SSH_SIGNATURE_BEGIN, verifySshSignature } from "../../domain/ssh";
 import { CodeBlock, CodeGroup, Steps, Tooltip } from "@mintlify/components";
 import VerifierLayout from "./VerifierLayout";
+import VerificationButton from "./VerificationButton";
 import type { VerifierProps } from "./types";
 
 const DEFAULT_VALIDITY_MINUTES = 10;
@@ -164,13 +165,13 @@ export default function SshSignatureVerifier({
 
         <Steps.Item title="">
           <p className="field-help">确认输入无误后执行签名校验</p>
-          <button
-            className={`primary-button ${verified ? "success" : ""}`}
-            disabled={!canVerify && !verified}
-            type="submit"
+          <VerificationButton
+            verified={verified}
+            checking={status === "loading"}
+            canVerify={canVerify}
           >
-            {verified ? "验证成功" : status === "loading" ? "验证中..." : "验证签名"}
-          </button>
+            验证签名
+          </VerificationButton>
           {status === "error" && <p className="error-text">{statusText}</p>}
         </Steps.Item>
       </VerifierLayout>
