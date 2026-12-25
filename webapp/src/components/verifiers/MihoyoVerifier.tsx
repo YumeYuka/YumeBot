@@ -1,18 +1,41 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Steps } from "@mintlify/components";
 import { games, loginOptions, completionEvent, type Game } from "../../domain/login";
-import { prepareLogin, regionsAvailable } from "../../services/mihoyo";
+import { loadRegions, prepareLogin } from "../../services/mihoyo";
 import { sendTelegramVerification } from "../../services/telegramMiniApp";
 import type { VerifierProps } from "./types";
 
 export default function MihoyoVerifier({ onVerified, verified, verifierSelector }: VerifierProps) {
   const [game, setGame] = useState<Game>(games[0]);
   const [isSea, setSea] = useState(false);
+  const options = useMemo(() => loginOptions(game, isSea), [game, isSea]);
+  const [regions, setRegions] = useState<Awaited<ReturnType<typeof loadRegions>>>();
+  const [region, setRegion] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const session = useRef<AbortController | null>(null);
 
   useEffect(() => () => session.current?.abort(), []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setRegions(undefined);
+    setRegion("");
+    void loadRegions(options, controller.signal).then((result) => {
+      if (controller.signal.aborted) return;
+      setRegions(result);
+      setRegion(result.list[0].region);
+    });
+    return () => controller.abort();
+  }, [options]);
+
+  const localPreview =
+    import.meta.env.DEV && regions?.local && ["127.0.0.1", "localhost"].includes(location.hostname);
+  const query = new URLSearchParams({
+    sea: isSea ? "os" : "cn",
+    game_biz: options.gameBiz,
+    region,
+  });
 
   function reset() {
     session.current?.abort();
@@ -26,12 +49,6 @@ export default function MihoyoVerifier({ onVerified, verified, verifierSelector 
     session.current = controller;
     setLoading(true);
     try {
-      const options = loginOptions(game, isSea);
-      if (!(await regionsAvailable(options, controller.signal))) {
-        if (!controller.signal.aborted)
-          setMessage("当前页面无法读取游戏服务器列表，请稍后重试或切换到 GitHub SSH 验证。");
-        return;
-      }
       const sdk = await prepareLogin(options);
       if (controller.signal.aborted) return;
       controller.signal.addEventListener("abort", () => sdk.hideUid(), { once: true });
@@ -105,15 +122,48 @@ export default function MihoyoVerifier({ onVerified, verified, verifierSelector 
             ))}
           </div>
         </Steps.Item>
-        <Steps.Item title="登录验证">
-          <p className="field-help">选择服务器，填写 UID 和{game.level}，再输入验证码。</p>
-          <button
-            disabled={loading || verified}
-            className={`primary-button ${verified ? "success" : ""}`}
-            type="submit"
+        <Steps.Item title="游戏服务器">
+          <select
+            aria-label="游戏服务器"
+            className="region-select"
+            disabled={!regions || verified}
+            value={region}
+            onChange={(event) => {
+              reset();
+              setRegion(event.target.value);
+            }}
           >
-            {verified ? "登录成功" : loading ? "正在加载…" : "打开米哈游登录"}
-          </button>
+            {!regions && <option value="">加载中…</option>}
+            {regions?.list.map((item) => (
+              <option key={item.region} value={item.region}>
+                {item.region_name === item.region
+                  ? item.region
+                  : `${item.region_name} · ${item.region}`}
+              </option>
+            ))}
+          </select>
+          <p className="field-help">
+            {localPreview ? "在本机测试页填写" : "在官方窗口确认服务器，填写"} UID 和{game.level}。
+          </p>
+          {localPreview ? (
+            <a
+              className="primary-button local-login"
+              href={`http://127.0.0.1:8791/?${query}`}
+              referrerPolicy="no-referrer"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              打开本机验证页
+            </a>
+          ) : (
+            <button
+              disabled={loading || verified || !region}
+              className={`primary-button ${verified ? "success" : ""}`}
+              type="submit"
+            >
+              {verified ? "登录成功" : loading ? "正在加载…" : "打开米哈游登录"}
+            </button>
+          )}
           {message && (
             <p className="field-help" role="status">
               {message}

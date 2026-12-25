@@ -7,6 +7,48 @@ export const games = [
 
 export type Game = (typeof games)[number];
 
+export type Region = { region: string; region_name: string };
+
+// Static Pages builds have no /api/regions. Match the list in docs/mihoyo-uid-login.md.
+const regions: Record<string, [string, string][]> = {
+  hk4e_cn: [
+    ["cn_gf01", "天空岛"],
+    ["cn_qd01", "世界树"],
+  ],
+  hkrpg_cn: [
+    ["prod_qd_cn", "无名客"],
+    ["prod_gf_cn", "星穹列车"],
+  ],
+  nap_cn: [["prod_gf_cn", "新艾利都"]],
+  bh3_cn: [
+    ["ios01", "ios国服"],
+    ["android01", "安卓国服"],
+  ],
+  hk4e_global: [
+    ["os_usa", "America"],
+    ["os_asia", "Asia"],
+    ["os_euro", "Europe"],
+    ["os_cht", "TW,HK,MO"],
+  ],
+  hkrpg_global: [
+    ["prod_official_usa", "America Server"],
+    ["prod_official_eur", "Europe Server"],
+    ["prod_official_asia", "Asia Server"],
+    ["prod_official_cht", "TW, HK, MO Server"],
+  ],
+  nap_global: [
+    ["prod_gf_eu", "Europe"],
+    ["prod_gf_sg", "TW,HK,MO"],
+    ["prod_gf_us", "America"],
+    ["prod_gf_jp", "Asia"],
+  ],
+  bh3_global: [["pp02", "pp02"]],
+};
+
+export function bundledRegions(gameBiz: string): Region[] {
+  return regions[gameBiz].map(([region, region_name]) => ({ region, region_name }));
+}
+
 export function loginOptions(game: Game, isSea: boolean) {
   return {
     gameBiz: game.id + (isSea ? "_global" : "_cn"),

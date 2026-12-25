@@ -1,5 +1,5 @@
 import "regenerator-runtime/runtime";
-import type { loginOptions } from "../domain/login";
+import { bundledRegions, type Region, type loginOptions } from "../domain/login";
 
 type EventLogin = {
   show: () => Promise<unknown>;
@@ -32,29 +32,41 @@ function script(src: string) {
   });
 }
 
-// The widget otherwise leaves its server picker empty when the browser blocks the region list.
-export async function regionsAvailable(
-  options: ReturnType<typeof loginOptions>,
-  signal: AbortSignal,
-) {
-  const origin = options.isSea
-    ? "https://sg-act-public-api.hoyoverse.com"
-    : "https://api-takumi.mihoyo.com";
-  const url = new URL("/common/badge/v1/region/list", origin);
-  url.searchParams.set("game_biz", options.gameBiz);
-  url.searchParams.set("lang", options.lang);
-  try {
-    const response = await fetch(url, {
-      credentials: "omit",
-      referrerPolicy: "no-referrer",
-      signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
-    });
-    if (!response.ok) return false;
-    const body = (await response.json()) as { retcode?: number; data?: { list?: unknown[] } };
-    return body.retcode === 0 && Array.isArray(body.data?.list) && body.data.list.length > 0;
-  } catch {
-    return false;
+function validRegion(item: unknown): item is Region {
+  return (
+    !!item &&
+    typeof item === "object" &&
+    "region" in item &&
+    "region_name" in item &&
+    typeof item.region === "string" &&
+    !!item.region &&
+    typeof item.region_name === "string" &&
+    !!item.region_name
+  );
+}
+
+export async function loadRegions(options: ReturnType<typeof loginOptions>, signal: AbortSignal) {
+  const { gameBiz, isSea } = options;
+  if (import.meta.env.DEV) {
+    try {
+      const response = await fetch("/api/regions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sea: isSea ? "os" : "cn", game_biz: gameBiz }),
+        credentials: "omit",
+        signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+      });
+      if (response.ok) {
+        const { list } = (await response.json()) as { list?: unknown[] };
+        if (Array.isArray(list) && list.length && list.every(validRegion)) {
+          return { list, local: true };
+        }
+      }
+    } catch {
+      // The optional local documentation tool may be offline.
+    }
   }
+  return { list: bundledRegions(gameBiz), local: false };
 }
 
 export async function prepareLogin(options: ReturnType<typeof loginOptions>) {

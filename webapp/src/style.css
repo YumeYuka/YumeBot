@@ -351,6 +351,25 @@ textarea.invalid {
   cursor: not-allowed;
 }
 
+.region-select {
+  display: block;
+  width: 100%;
+  padding: 11px 14px;
+  margin: 10px 0;
+  border: 1px solid #dce1e7;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.9rem;
+  background: white;
+}
+
+.mihoyo-form .local-login {
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+  color: white;
+}
+
 .game-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -1,22 +1,44 @@
 import { afterEach, expect, test, vi } from "vite-plus/test";
-import { completionEvent, games, loginOptions } from "./login";
-import { regionsAvailable } from "../services/mihoyo";
+import { bundledRegions, completionEvent, games, loginOptions } from "./login";
+import { loadRegions } from "../services/mihoyo";
 
 afterEach(() => vi.unstubAllGlobals());
 
-test("check public regions before showing the widget and handle unavailable origins", async () => {
-  const request = vi
-    .fn()
-    .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-    .mockResolvedValueOnce(Response.json({ retcode: 0, data: { list: [] } }))
-    .mockResolvedValueOnce(Response.json({ retcode: 0, data: { list: [{ region: "os_asia" }] } }));
+test("use the same region request and response as the local HTML tool", async () => {
+  const list = [{ region: "os_asia", region_name: "Asia" }];
+  const request = vi.fn().mockResolvedValueOnce(Response.json({ list }));
   vi.stubGlobal("fetch", request);
   const { signal } = new AbortController();
-  expect(await regionsAvailable(loginOptions(games[0], false), signal)).toBe(false);
-  expect(await regionsAvailable(loginOptions(games[0], false), signal)).toBe(false);
-  expect(await regionsAvailable(loginOptions(games[0], true), signal)).toBe(true);
-  expect(request.mock.calls[0]?.[0].hostname).toBe("api-takumi.mihoyo.com");
-  expect(request.mock.calls[2]?.[0].hostname).toBe("sg-act-public-api.hoyoverse.com");
+  expect(await loadRegions(loginOptions(games[0], true), signal)).toEqual({ list, local: true });
+  expect(request).toHaveBeenCalledWith(
+    "/api/regions",
+    expect.objectContaining({
+      method: "POST",
+      credentials: "omit",
+      body: JSON.stringify({ sea: "os", game_biz: "hk4e_global" }),
+    }),
+  );
+});
+
+test("offline and empty lists fall back to the selected game and server", async () => {
+  const request = vi
+    .fn()
+    .mockRejectedValueOnce(new TypeError("offline"))
+    .mockResolvedValueOnce(Response.json({ list: [] }));
+  vi.stubGlobal("fetch", request);
+  const { signal } = new AbortController();
+  expect(
+    (await loadRegions(loginOptions(games[0], false), signal)).list.map((x) => x.region),
+  ).toEqual(["cn_gf01", "cn_qd01"]);
+  expect(
+    (await loadRegions(loginOptions(games[2], true), signal)).list.map((x) => x.region),
+  ).toContain("prod_gf_jp");
+  for (const game of games)
+    for (const sea of [false, true]) {
+      const list = bundledRegions(loginOptions(game, sea).gameBiz);
+      expect(list.length).toBeGreaterThan(0);
+      expect(new Set(list.map((x) => x.region)).size).toBe(list.length);
+    }
 });
 
 test("maps each game to the selected server and login language", () => {
