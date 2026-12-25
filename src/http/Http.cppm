@@ -16,7 +16,6 @@ export struct HttpRequestOptions {
     std::string body{};
     std::span<const std::pair<std::string, std::string>> headers{};
     bool follow_location{true};
-    long timeout_seconds{0};
 };
 
 export class HttpClient {
@@ -45,5 +44,5 @@ public:
     ) const -> HttpResponse;
 
 private:
-    static auto perform(CurlEasy &easy, bool follow_location = true) -> HttpResponse;
+    static auto perform(CurlEasy &easy) -> HttpResponse;
 };

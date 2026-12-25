@@ -27,7 +27,7 @@ public:
 
     auto handle_callback_query(TelegramBotClient &bot, const CallbackQuery &query) -> void;
 
-    auto handle_web_app_data(TelegramBotClient &bot, const Message &message, const Config &config) -> void;
+    auto handle_web_app_data(TelegramBotClient &bot, const Message &message) -> void;
 
     auto expire_pending_verifications(TelegramBotClient &bot) -> void;
 

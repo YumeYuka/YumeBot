@@ -51,7 +51,7 @@ auto header_callback(char *buffer, std::size_t size, std::size_t nitems, void *u
 
 }  // namespace
 
-auto HttpClient::perform(CurlEasy &easy, bool follow_location) -> HttpResponse {
+auto HttpClient::perform(CurlEasy &easy) -> HttpResponse {
     HttpResponse response;
     std::string buffer;
     CURL *const curl = easy.get();
@@ -60,7 +60,7 @@ auto HttpClient::perform(CurlEasy &easy, bool follow_location) -> HttpResponse {
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &buffer);
     curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, header_callback);
     curl_easy_setopt(curl, CURLOPT_HEADERDATA, &response.response_headers);
-    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, follow_location ? 1L : 0L);
+    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
 
     const auto code = curl_easy_perform(curl);
     if (code != CURLE_OK) {
@@ -86,7 +86,7 @@ auto HttpClient::request(const HttpRequestOptions &options) const -> HttpRespons
 
     CURL *const curl = easy.get();
     curl_easy_setopt(curl, CURLOPT_URL, url_str.c_str());
-    curl_easy_setopt(curl, CURLOPT_TIMEOUT, options.timeout_seconds);
+    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, options.follow_location ? 1L : 0L);
 
     if (options.method == "POST") {
         curl_easy_setopt(curl, CURLOPT_POST, 1L);
@@ -103,7 +103,7 @@ auto HttpClient::request(const HttpRequestOptions &options) const -> HttpRespons
         curl_easy_setopt(curl, CURLOPT_HTTPHEADER, header_list.get());
     }
 
-    return perform(easy, options.follow_location);
+    return perform(easy);
 }
 
 auto HttpClient::download(

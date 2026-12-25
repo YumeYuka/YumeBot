@@ -21,7 +21,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
     libcurl4 \
     musl \
-    openssh-client \
     && rm -rf /var/lib/apt/lists/*
 
 # telegram-bot-api 二进制是 musl 链接的：连同 musl 版运行库一并拷入，

@@ -300,6 +300,17 @@ auto profile_screen_and_block(
     return true;
 }
 
+auto send_self_deleting_status(TelegramBotClient &bot, TelegramId chat_id, std::string text) -> void {
+    const auto status = bot.send_message(SendMessageRequest{
+        .chat_id = chat_id,
+        .text = std::move(text),
+        .reply_markup = ReplyKeyboardRemove{},
+    });
+    if (status.succeeded()) {
+        delete_message_quietly(bot, chat_id, status.result->message_id);
+    }
+}
+
 auto reject_timed_out_request(TelegramBotClient &bot, const PendingJoinRequest &pending) -> void {
     if (pending.test_only) {
         return;
@@ -414,7 +425,7 @@ auto VerificationService::begin_group_verification(
     std::optional<std::int64_t> message_thread_id
 ) -> void {
     pending_.record_user(member);
-    if (member.is_bot || pending_.consume_approved(chat_id, member.id)) {
+    if (member.is_bot || pending_.consume_approved(member.id)) {
         return;
     }
     if (pending_.find_by_user_id(member.id).has_value()) {
@@ -588,94 +599,135 @@ auto VerificationService::handle_callback_query(
 
 auto VerificationService::handle_web_app_data(
     TelegramBotClient &bot,
-    const Message &message,
-    const Config &config
+    const Message &message
 ) -> void {
-    if (!message.from || !message.web_app_data || message.chat.type != "private") {
+    if (!message.from.has_value() || !message.web_app_data.has_value()) {
+        return;
+    }
+
+    VerificationPayload payload;
+    try {
+        payload = VerificationPayload::from_json_string(message.web_app_data->data);
+    } catch (const std::exception &ex) {
+        Log::Warn(
+            "Invalid web_app_data from userId={}: {}",
+            message.from->id,
+            ex.what()
+        );
+        return;
+    }
+
+    if (!payload.is_verified_event()) {
+        Log::Warn(
+            "Unexpected web_app_data event from userId={}: {}",
+            message.from->id,
+            payload.event.has_value() ? *payload.event : payload.type.value_or("unknown")
+        );
         return;
     }
 
     const auto user_id = message.from->id;
     const auto pending = pending_.find_by_user_id(user_id);
-    delete_message_quietly(bot, message.chat.id, message.message_id);
-    if (!pending) {
-        (void)bot.send_message(message.chat.id, "当前没有待验证的入群申请。");
+    if (!pending.has_value()) {
+        delete_message_quietly(bot, message.chat.id, message.message_id);
+        send_self_deleting_status(bot, message.chat.id, "没有找到待审批的入群申请。");
         return;
     }
 
-    const auto expired = [&] {
-        if (pending->expires_at_millis && *pending->expires_at_millis > now_millis()) {
-            return false;
-        }
+    if (pending->expires_at_millis.has_value()
+        && *pending->expires_at_millis <= now_millis()) {
         pending_.remove_by_user_id(user_id);
         cleanup_prompt_messages(bot, *pending);
+        delete_message_quietly(bot, message.chat.id, message.message_id);
         reject_timed_out_request(bot, *pending);
-        (void)bot.send_message(message.chat.id, "验证已超时，请重新申请加入。");
-        return true;
-    };
-    if (expired()) {
+        send_self_deleting_status(bot, message.chat.id, "验证已超时，请重新申请加入后重试。");
+        Log::Info(
+            "Expired verification rejected: userId={}, testOnly={}",
+            pending->user_id,
+            pending->test_only
+        );
         return;
     }
 
-    const auto payload = VerificationPayload::parse(message.web_app_data->data);
-    if (!payload || payload->state != pending->login_state) {
-        (void)bot.send_message(message.chat.id, "验证页面已失效，请发送 /start 重新打开。");
-        return;
-    }
-    const bool verified = payload->verify(config.login_redeem_url());
-    if (expired()) {
-        return;
-    }
-    if (!verified) {
-        (void)bot.send_message(message.chat.id, "验证未通过，请重新打开验证页面重试。");
-        return;
-    }
-
-    std::string status_text = "验证测试通过。";
     if (pending->needs_unmute_on_success) {
         const auto current = bot.get_chat_member(GetChatMemberRequest{
             .chat_id = pending->chat_id,
-            .user_id = user_id,
+            .user_id = pending->user_id,
         });
         if (current.succeeded() && current.result->status == "kicked") {
+            Log::Warn(
+                "User was banned during verification: chat={}, user={}",
+                pending->chat_id,
+                pending->user_id
+            );
             pending_.remove_by_user_id(user_id);
             cleanup_prompt_messages(bot, *pending);
-            (void)bot.send_message(message.chat.id, "您已被管理员封禁，无法解除限制。");
+            delete_message_quietly(bot, message.chat.id, message.message_id);
+            send_self_deleting_status(bot, message.chat.id, "您已被管理员封禁，无法解除限制。");
             return;
         }
-        if (expired()) {
-            return;
-        }
-        if (!current.succeeded() || !bot.restrict_chat_member(RestrictChatMemberRequest{
+
+        (void)bot.restrict_chat_member(RestrictChatMemberRequest{
             .chat_id = pending->chat_id,
-            .user_id = user_id,
+            .user_id = pending->user_id,
             .permissions = unmuted_permissions(),
             .until_date = 0,
-        }).succeeded()) {
-            (void)bot.send_message(message.chat.id, "验证通过，但解除限制失败，请联系管理员。");
-            return;
-        }
-        status_text = "验证通过，已解除群内发言限制。";
+        });
+        Log::Info(
+            "New member verification passed: chat={}, user={}, github={}",
+            pending->chat_id,
+            pending->user_id,
+            payload.github_username.value_or("")
+        );
     } else if (!pending->test_only) {
-        if (!bot.approve_chat_join_request(ApproveChatJoinRequest{
+        (void)bot.approve_chat_join_request(ApproveChatJoinRequest{
             .chat_id = pending->chat_id,
-            .user_id = user_id,
-        }).succeeded()) {
-            (void)bot.send_message(message.chat.id, "验证通过，但入群审批失败，请联系管理员。");
-            return;
-        }
-        pending_.mark_approved(pending->chat_id, user_id);
-        status_text = "验证通过，已同意入群。";
+            .user_id = pending->user_id,
+        });
+        pending_.mark_approved(pending->user_id);
+        Log::Info(
+            "Join request approved: chat={}, user={}, github={}",
+            pending->chat_id,
+            pending->user_id,
+            payload.github_username.value_or("")
+        );
+    } else {
+        Log::Info(
+            "Verification test passed: chat={}, user={}, github={}",
+            pending->chat_id,
+            pending->user_id,
+            payload.github_username.value_or("")
+        );
     }
 
     pending_.remove_by_user_id(user_id);
     cleanup_prompt_messages(bot, *pending);
-    (void)bot.send_message(SendMessageRequest{
+    delete_message_quietly(bot, message.chat.id, message.message_id);
+
+    std::string status_text;
+    if (pending->test_only) {
+        status_text = "验证测试通过。";
+    } else if (pending->needs_unmute_on_success) {
+        status_text = "验证通过，已解除群内发言限制。";
+    } else {
+        status_text = "验证通过，已同意入群。";
+    }
+
+    const auto status = bot.send_message(SendMessageRequest{
         .chat_id = message.chat.id,
         .text = status_text,
         .reply_markup = ReplyKeyboardRemove{},
     });
-    Log::Info("Verification completed: userId={}, testOnly={}", user_id, pending->test_only);
+    if (pending->needs_unmute_on_success && status.succeeded()) {
+        delete_message_quietly(bot, message.chat.id, status.result->message_id);
+    }
+
+    Log::Info(
+        "Verification completed: userId={}, github={}, testOnly={}",
+        user_id,
+        payload.github_username.value_or(""),
+        pending->test_only
+    );
 }
 
 auto VerificationService::expire_pending_verifications(TelegramBotClient &bot) -> void {
@@ -770,7 +822,7 @@ auto VerificationService::manual_approve_member(
                 .chat_id = pending->chat_id,
                 .user_id = target_user_id,
             });
-            pending_.mark_approved(pending->chat_id, target_user_id);
+            pending_.mark_approved(target_user_id);
         }
         cleanup_prompt_messages(bot, *pending);
         pending_.remove_by_user_id(target_user_id);

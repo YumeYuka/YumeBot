@@ -204,7 +204,7 @@ auto handle_update(BotRuntime &runtime, const Update &update) -> void {
     }
 
     if (message.web_app_data.has_value()) {
-        runtime.verification.handle_web_app_data(runtime.bot, message, runtime.config);
+        runtime.verification.handle_web_app_data(runtime.bot, message);
         return;
     }
 

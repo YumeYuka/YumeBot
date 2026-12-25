@@ -4,14 +4,6 @@ import std;
 import telegram.user;
 
 auto PendingRepository::save(PendingJoinRequest request) -> void {
-    // Generate a different state for each admission, even for a repeat applicant.
-    if (request.login_state.empty()) {
-        std::random_device random;
-        std::uniform_int_distribution<unsigned> digit{0, 15};
-        for (int i = 0; i < 32; ++i) {
-            request.login_state += "0123456789abcdef"[digit(random)];
-        }
-    }
     by_user_id_[request.user_id] = std::move(request);
 }
 
@@ -33,12 +25,16 @@ auto PendingRepository::remove_by_user_id(TelegramId user_id) -> void {
     by_user_id_.erase(user_id);
 }
 
-auto PendingRepository::mark_approved(TelegramId chat_id, TelegramId user_id) -> void {
-    approved_members_.emplace(chat_id, user_id);
+auto PendingRepository::mark_approved(TelegramId user_id) -> void {
+    approved_user_ids_.insert(user_id);
 }
 
-auto PendingRepository::consume_approved(TelegramId chat_id, TelegramId user_id) -> bool {
-    return approved_members_.erase(std::pair{chat_id, user_id}) != 0;
+auto PendingRepository::consume_approved(TelegramId user_id) -> bool {
+    if (const auto it = approved_user_ids_.find(user_id); it != approved_user_ids_.end()) {
+        approved_user_ids_.erase(it);
+        return true;
+    }
+    return false;
 }
 
 auto PendingRepository::record_user(const User &user) -> void {

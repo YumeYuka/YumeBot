@@ -64,8 +64,6 @@ auto Config::form_file(std::string_view path) -> Config {
             cfg.bot_token_ = value;
         } else if (key == "mini_app_url") {
             cfg.mini_app_url_ = value;
-        } else if (key == "login_redeem_url") {
-            cfg.login_redeem_url_ = value;
         } else if (key == "app_id" || key == "api_id") {
             cfg.app_id_ = value;
         } else if (key == "api_hash") {

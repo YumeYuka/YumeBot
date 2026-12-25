@@ -15,7 +15,6 @@ export struct PendingJoinRequest {
     std::optional<std::int64_t> expires_at_millis{};
     bool needs_unmute_on_success{false};
     bool test_only{false};
-    std::string login_state{};
 };
 
 export class PendingRepository {
@@ -28,9 +27,9 @@ public:
 
     auto remove_by_user_id(TelegramId user_id) -> void;
 
-    auto mark_approved(TelegramId chat_id, TelegramId user_id) -> void;
+    auto mark_approved(TelegramId user_id) -> void;
 
-    [[nodiscard]] auto consume_approved(TelegramId chat_id, TelegramId user_id) -> bool;
+    [[nodiscard]] auto consume_approved(TelegramId user_id) -> bool;
 
     auto record_user(const User &user) -> void;
 
@@ -39,5 +38,5 @@ public:
 private:
     std::unordered_map<TelegramId, PendingJoinRequest> by_user_id_;
     std::unordered_map<std::string, TelegramId> username_to_user_id_;
-    std::set<std::pair<TelegramId, TelegramId>> approved_members_;
+    std::unordered_set<TelegramId> approved_user_ids_;
 };

@@ -11,7 +11,6 @@ services:
     environment:
       BOT_TOKEN: ${BOT_TOKEN:-}
       MINI_APP_URL: ${MINI_APP_URL:-}
-      LOGIN_REDEEM_URL: ${LOGIN_REDEEM_URL:-}
       BILIBILI_ADMIN_ID: ${BILIBILI_ADMIN_ID:-}
       NETEASE_MUSIC_U: ${NETEASE_MUSIC_U:-}
       # 同时设置 ID 和 HASH 后，入口脚本会在本容器内启动 telegram-bot-api --local。
