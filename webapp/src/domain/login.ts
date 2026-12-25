@@ -1,8 +1,13 @@
 export const games = [
-  { name: "原神", id: "hk4e", level: "冒险等阶" },
-  { name: "崩坏：星穹铁道", id: "hkrpg", level: "开拓等级" },
-  { name: "绝区零", id: "nap", level: "绳网等级" },
-  { name: "崩坏3", id: "bh3", level: "舰长等级" },
+  { name: "原神", id: "hk4e", level: "冒险等阶", menu: "派蒙菜单" },
+  {
+    name: "崩坏：星穹铁道",
+    id: "hkrpg",
+    level: "开拓等级",
+    menu: "游戏内的手机菜单",
+  },
+  { name: "绝区零", id: "nap", level: "绳网等级", menu: "个人主页" },
+  { name: "崩坏3", id: "bh3", level: "舰长等级", menu: "舰长信息页" },
 ] as const;
 
 export type Game = (typeof games)[number];
@@ -16,8 +21,8 @@ const regions: Record<string, [string, string][]> = {
     ["cn_qd01", "世界树"],
   ],
   hkrpg_cn: [
-    ["prod_qd_cn", "无名客"],
     ["prod_gf_cn", "星穹列车"],
+    ["prod_qd_cn", "无名客"],
   ],
   nap_cn: [["prod_gf_cn", "新艾利都"]],
   bh3_cn: [

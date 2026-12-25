@@ -9,7 +9,7 @@ test("use the same region request and response as the local HTML tool", async ()
   const request = vi.fn().mockResolvedValueOnce(Response.json({ list }));
   vi.stubGlobal("fetch", request);
   const { signal } = new AbortController();
-  expect(await loadRegions(loginOptions(games[0], true), signal)).toEqual({ list, local: true });
+  expect(await loadRegions(loginOptions(games[0], true), signal)).toEqual(list);
   expect(request).toHaveBeenCalledWith(
     "/api/regions",
     expect.objectContaining({
@@ -27,12 +27,13 @@ test("offline and empty lists fall back to the selected game and server", async 
     .mockResolvedValueOnce(Response.json({ list: [] }));
   vi.stubGlobal("fetch", request);
   const { signal } = new AbortController();
-  expect(
-    (await loadRegions(loginOptions(games[0], false), signal)).list.map((x) => x.region),
-  ).toEqual(["cn_gf01", "cn_qd01"]);
-  expect(
-    (await loadRegions(loginOptions(games[2], true), signal)).list.map((x) => x.region),
-  ).toContain("prod_gf_jp");
+  expect((await loadRegions(loginOptions(games[0], false), signal)).map((x) => x.region)).toEqual([
+    "cn_gf01",
+    "cn_qd01",
+  ]);
+  expect((await loadRegions(loginOptions(games[2], true), signal)).map((x) => x.region)).toContain(
+    "prod_gf_jp",
+  );
   for (const game of games)
     for (const sea of [false, true]) {
       const list = bundledRegions(loginOptions(game, sea).gameBiz);
@@ -56,6 +57,17 @@ test("maps each game to the selected server and login language", () => {
   ]);
   expect(loginOptions(games[0], false)).toMatchObject({ isSea: false, lang: "zh-cn" });
   expect(loginOptions(games[0], true)).toMatchObject({ isSea: true, lang: "en-us" });
+});
+
+test("the server list stays in place when the live response arrives in another order", async () => {
+  const servers = bundledRegions("hkrpg_cn");
+  const extra = { region: "new", region_name: "New" };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(Response.json({ list: [extra, ...servers.toReversed()] })),
+  );
+  const { signal } = new AbortController();
+  expect(await loadRegions(loginOptions(games[1], false), signal)).toEqual([...servers, extra]);
 });
 
 test("the Telegram completion event excludes identity and login data", () => {

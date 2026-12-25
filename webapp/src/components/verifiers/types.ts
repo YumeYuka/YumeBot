@@ -1,4 +1,5 @@
 export interface VerifierProps {
+  title: string;
   onVerified: () => void;
   verified: boolean;
   verifierSelector?: React.ReactNode;

@@ -95,6 +95,7 @@ export default function VerifierSelector({
       {verifiers.map((v) => (
         <View key={v.id} title={v.title} items={items} className="verifier-view">
           <v.component
+            title={v.title}
             onVerified={onVerified}
             verified={verified}
             verifierSelector={verifierSelector}

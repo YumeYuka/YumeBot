@@ -12,12 +12,14 @@ import {
 } from "../../services/telegramMiniApp";
 import { parseSshSignature, SSH_SIGNATURE_BEGIN, verifySshSignature } from "../../domain/ssh";
 import { CodeBlock, CodeGroup, Steps, Tooltip } from "@mintlify/components";
+import VerifierLayout from "./VerifierLayout";
 import type { VerifierProps } from "./types";
 
 const DEFAULT_VALIDITY_MINUTES = 10;
 const MILLISECONDS_PER_MINUTE = 60_000;
 
 export default function SshSignatureVerifier({
+  title,
   onVerified,
   verified,
   verifierSelector,
@@ -100,30 +102,29 @@ export default function SshSignatureVerifier({
 
   return (
     <form
-      className="verify-form"
       onSubmit={(e) => {
         e.preventDefault();
         void verifySignature();
       }}
     >
-      <div className="verifier-header">
-        <h2 className="verifier-title">GitHub SSH 验证</h2>
-        <div className="verifier-header-selector">{verifierSelector}</div>
-      </div>
-      <p className="field-help">
-        前提须知：建议先完成
-        <Tooltip
-          title="SSH 环境配置"
-          description="开始验证前，请先确认你已在本机生成 SSH 密钥并将公钥添加到 GitHub"
-          cta="查看 GitHub SSH 配置指南"
-          href="https://docs.github.com/zh/authentication/connecting-to-github-with-ssh/generating-a-new-ssh-key-and-adding-it-to-the-ssh-agent"
-        >
-          SSH 环境配置
-        </Tooltip>
-        ，再执行下面的签名验证步骤。
-      </p>
-      <div className="verifier-mobile-selector">{verifierSelector}</div>
-      <Steps>
+      <VerifierLayout
+        title={title}
+        verifierSelector={verifierSelector}
+        intro={
+          <>
+            请先完成
+            <Tooltip
+              title="SSH 环境配置"
+              description="开始验证前，请先确认你已在本机生成 SSH 密钥并将公钥添加到 GitHub"
+              cta="查看 GitHub SSH 配置指南"
+              href="https://docs.github.com/zh/authentication/connecting-to-github-with-ssh/generating-a-new-ssh-key-and-adding-it-to-the-ssh-agent"
+            >
+              SSH 环境配置
+            </Tooltip>
+            ，再用你的 GitHub SSH 密钥签名。
+          </>
+        }
+      >
         <Steps.Item title="输入 GitHub 用户名">
           <p className="field-help">填写你的 GitHub 用户名（不带 @）。</p>
           <input
@@ -172,7 +173,7 @@ export default function SshSignatureVerifier({
           </button>
           {status === "error" && <p className="error-text">{statusText}</p>}
         </Steps.Item>
-      </Steps>
+      </VerifierLayout>
     </form>
   );
 }
