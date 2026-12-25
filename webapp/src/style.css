@@ -494,10 +494,6 @@ textarea.invalid {
     gap: 10px;
   }
 
-  .game-pickers {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  }
-
   .verifier-header {
     grid-template-columns: 1fr;
     justify-items: start;
@@ -510,14 +506,23 @@ textarea.invalid {
   }
 }
 
-@container (max-width: 360px) {
-  .game-fields input,
-  .dropdown-field .verifier-view-trigger-main {
+@container (max-width: 390px) {
+  .game-fields input {
     padding-inline: 8px;
+  }
+
+  .game-pickers .verifier-view-trigger {
+    grid-template-columns: minmax(0, 1fr) 26px;
+    gap: 0;
+    font-size: 0.875rem;
+  }
+
+  .game-pickers .verifier-view-trigger-main {
+    padding-inline: 8px 2px;
   }
 }
 
-@container (max-width: 325px) {
+@container (max-width: 20.5rem) {
   .game-fields {
     grid-template-columns: minmax(0, 1fr);
   }
