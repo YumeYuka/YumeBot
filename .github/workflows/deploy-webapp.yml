@@ -58,6 +58,7 @@ jobs:
       - name: Build
         env:
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          VITE_LOGIN_URL: ${{ vars.VITE_LOGIN_URL }}
         run: vp run build
 
       - name: Upload Pages artifact

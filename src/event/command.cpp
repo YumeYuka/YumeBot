@@ -266,11 +266,25 @@ auto CommandHandler::send_start_guide(
         return;
     }
 
+    if (!message.from) {
+        return;
+    }
+    const auto pending = pending_.find_by_user_id(message.from->id);
+    if (!pending) {
+        send_reply(bot, message, "当前没有待验证的入群申请。");
+        return;
+    }
+    auto url = config.mini_app_url();
+    url += url.contains('?') ? "&state=" : "?state=";
+    url += pending->login_state;
+    if (config.login_redeem_url().empty()) {
+        url += "&login=off";
+    }
     send_reply(
         bot,
         message,
-        "请点击下方按钮打开验证页面，完成验证后会自动解除群内发言限制。",
-        markup_.verification_keyboard(config.mini_app_url())
+        "请在申请有效期内选择米哈游登录或 GitHub SSH 验签。请勿向机器人发送验证码、Cookie 或私钥。",
+        markup_.verification_keyboard(url)
     );
 }
 

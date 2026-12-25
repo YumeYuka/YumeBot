@@ -46,7 +46,7 @@ auto MarkupFactory::verification_keyboard(const std::string &mini_app_url) const
         .keyboard = {
             {
                 KeyboardButton{
-                    .text = "打开验证页面",
+                    .text = "打开入群验证",
                     .web_app = WebAppInfo{.url = mini_app_url},
                 },
             },

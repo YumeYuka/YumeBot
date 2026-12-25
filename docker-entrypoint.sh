@@ -12,6 +12,9 @@ if [ ! -f /app/config.conf ]; then
         if [ -n "${MINI_APP_URL:-}" ]; then
             printf 'mini_app_url=%s\n' "$MINI_APP_URL"
         fi
+        if [ -n "${LOGIN_REDEEM_URL:-}" ]; then
+            printf 'login_redeem_url=%s\n' "$LOGIN_REDEEM_URL"
+        fi
         if [ -n "${BILIBILI_ADMIN_ID:-}" ]; then
             printf 'bilibili_admin_id=%s\n' "$BILIBILI_ADMIN_ID"
         fi
