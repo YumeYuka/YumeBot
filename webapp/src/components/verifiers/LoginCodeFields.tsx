@@ -35,7 +35,9 @@ export default function LoginCodeFields({
 
   return (
     <>
-      {!verified && (
+      {verified ? (
+        <h3 className="otp-success-title">验证成功</h3>
+      ) : (
         <>
           <p className="field-help" role="status">
             请输入游戏内邮箱收到的 6 位登录验证码。

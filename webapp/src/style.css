@@ -280,17 +280,28 @@ body {
   color: #64748b;
 }
 
+.otp-success-title {
+  margin: 0 0 16px;
+  font-size: 1rem;
+  line-height: 1.5;
+  font-weight: 600;
+}
+
 .otp-input {
+  --otp-group: repeat(3, minmax(0, 60px));
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 44px)) 8px repeat(3, minmax(0, 44px));
-  justify-content: start;
+  grid-template-columns: var(--otp-group) clamp(14px, 12cqi - 24px, 48px) var(--otp-group);
+  justify-content: center;
   align-items: center;
-  gap: clamp(4px, 1.75cqi, 7px);
+  gap: clamp(4px, 3cqi - 5px, 12px);
+  padding-block: 6px 2px;
 }
 
 .otp-input::before {
   content: "";
   grid-area: 1 / 4;
+  justify-self: center;
+  width: clamp(10px, 3cqi, 16px);
   height: 2px;
   border-radius: 1px;
   background: #cbd5e1;
@@ -299,11 +310,11 @@ body {
 .otp-input input {
   width: 100%;
   min-width: 0;
-  height: clamp(42px, 13cqi, 48px);
+  height: clamp(46px, 12.5cqi, 66px);
   scroll-margin-block: 110px 150px;
   padding: 0;
   text-align: center;
-  font-size: 1.25rem;
+  font-size: clamp(1.5rem, 5cqi, 1.75rem);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   border-radius: var(--radius-menu, 14px);
@@ -325,6 +336,7 @@ body {
 .otp-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: space-between;
   gap: 0 8px;
   margin-block: 8px 12px;
   font-size: 0.875rem;
