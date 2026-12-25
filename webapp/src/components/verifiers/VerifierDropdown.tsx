@@ -9,7 +9,7 @@ import {
 interface MenuOption<T> {
   value: T;
   title: string;
-  icon: string;
+  icon?: string;
   description?: string;
 }
 
@@ -42,9 +42,11 @@ export default function VerifierDropdown<T>({
         disabled={disabled}
       >
         <div className="verifier-view-trigger-main">
-          <span className="verifier-view-trigger-icon" aria-hidden="true">
-            <Icon icon={active.icon} iconLibrary="lucide" size={15} />
-          </span>
+          {active.icon && (
+            <span className="verifier-view-trigger-icon" aria-hidden="true">
+              <Icon icon={active.icon} iconLibrary="lucide" size={15} />
+            </span>
+          )}
           <span className="verifier-view-trigger-label">{active.title}</span>
         </div>
         <div className="verifier-view-trigger-arrow" aria-hidden="true">
@@ -67,9 +69,11 @@ export default function VerifierDropdown<T>({
             }}
           >
             <span className="verifier-view-item-content">
-              <span className="verifier-view-item-icon" aria-hidden="true">
-                <Icon icon={option.icon} iconLibrary="lucide" size={16} />
-              </span>
+              {option.icon && (
+                <span className="verifier-view-item-icon" aria-hidden="true">
+                  <Icon icon={option.icon} iconLibrary="lucide" size={16} />
+                </span>
+              )}
               <span className="verifier-view-item-copy">
                 <span className="verifier-view-item-title">{option.title}</span>
                 {option.description && (

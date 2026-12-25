@@ -280,6 +280,64 @@ body {
   color: #64748b;
 }
 
+.otp-input {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: clamp(4px, 2cqi, 14px);
+}
+
+.otp-input::before {
+  content: "";
+  grid-area: 1 / 4;
+  width: clamp(10px, 3cqi, 18px);
+  height: 2px;
+  border-radius: 1px;
+  background: #64748b;
+}
+
+.otp-input input {
+  width: 100%;
+  min-width: 0;
+  height: clamp(44px, 12cqi, 64px);
+  padding: 0;
+  text-align: center;
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  border-radius: 12px;
+}
+
+.otp-input input:disabled {
+  background: #f8fafc;
+  color: #94a3b8;
+}
+
+.otp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin-block: 8px 12px;
+  font-size: 0.875rem;
+}
+
+.otp-actions button {
+  min-height: 40px;
+  color: #475569;
+  cursor: pointer;
+}
+
+.otp-actions button:hover:not(:disabled) {
+  color: #111827;
+  text-decoration: underline;
+}
+
+.otp-actions button:disabled {
+  color: #64748b;
+  cursor: not-allowed;
+}
+
 input,
 textarea {
   width: 100%;
@@ -355,10 +413,11 @@ textarea.invalid {
 }
 
 .field-menu {
-  min-width: max(var(--anchor-width), 184px);
+  min-width: var(--anchor-width);
   max-height: min(var(--available-height), 24rem);
   transform-origin: var(--transform-origin);
   padding: 6px;
+  box-shadow: none;
 }
 
 .field-menu .verifier-view-item {
@@ -368,7 +427,7 @@ textarea.invalid {
 }
 
 .field-menu .verifier-view-item[aria-current="true"] {
-  background: #f0fdf4;
+  background: transparent;
   color: #166534;
 }
 
@@ -420,14 +479,13 @@ textarea.invalid {
   }
 }
 
-@container (max-width: 470px) {
-  .game-pickers {
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    gap: 10px;
+@container (max-width: 360px) {
+  .dropdown-field .verifier-view-trigger-main {
+    padding-inline: 8px;
   }
 }
 
-@container (max-width: 410px) {
+@container (max-width: 325px) {
   .game-pickers {
     grid-template-columns: minmax(0, 1fr);
   }

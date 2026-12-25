@@ -2,12 +2,12 @@ import { Steps } from "@mintlify/components";
 import type { ComponentProps, ReactNode } from "react";
 import type { VerifierProps } from "./types";
 
-type LayoutProps = Pick<VerifierProps, "title" | "verifierSelector"> & {
+type FrameProps = Pick<VerifierProps, "title" | "verifierSelector"> & {
   intro: ReactNode;
-  children: ComponentProps<typeof Steps>["children"];
+  children: ReactNode;
 };
 
-export default function VerifierLayout({ title, verifierSelector, intro, children }: LayoutProps) {
+export function VerifierFrame({ title, verifierSelector, intro, children }: FrameProps) {
   return (
     <div className="verify-form">
       <header className="verifier-header">
@@ -15,7 +15,19 @@ export default function VerifierLayout({ title, verifierSelector, intro, childre
         {verifierSelector}
         <p className="field-help">{intro}</p>
       </header>
-      <Steps className="verifier-steps">{children}</Steps>
+      {children}
     </div>
+  );
+}
+
+type LayoutProps = Omit<FrameProps, "children"> & {
+  children: ComponentProps<typeof Steps>["children"];
+};
+
+export default function VerifierLayout({ children, ...props }: LayoutProps) {
+  return (
+    <VerifierFrame {...props}>
+      <Steps className="verifier-steps">{children}</Steps>
+    </VerifierFrame>
   );
 }

@@ -6,22 +6,10 @@ import VerifierDropdown from "./VerifierDropdown";
 import VerifierLayout from "./VerifierLayout";
 import type { VerifierProps } from "./types";
 
-const gameIcons: Record<Game["id"], string> = {
-  hk4e: "sparkles",
-  hkrpg: "train-front",
-  nap: "radio",
-  bh3: "zap",
-};
-
-const gameOptions = games.map((game) => ({
-  value: game,
-  title: game.name,
-  icon: gameIcons[game.id],
-}));
-
+const gameOptions = games.map((game) => ({ value: game, title: game.name }));
 const zoneOptions = [
-  { value: false, title: "国服", icon: "map-pin" },
-  { value: true, title: "国际服", icon: "globe" },
+  { value: false, title: "国服" },
+  { value: true, title: "国际服" },
 ];
 
 const serverHints: Record<string, string> = {
