@@ -15,7 +15,7 @@ export default function HomeView() {
     <main className="home-shell">
       <section className="hero" style={{ backgroundImage: `url(${backgroundImage})` }}>
         <div className="hero-content">
-          <h2>OOM. WG.</h2>
+          <h2>伊甸园</h2>
           <p className="hero-tagline">这里是一切的开始，在仰望星空的同时，也悄然承载着一点点回忆</p>
         </div>
       </section>
