@@ -58,6 +58,7 @@ jobs:
       - name: Build
         env:
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          VITE_MIHOYO_API_BASE: ${{ vars.VITE_MIHOYO_API_BASE }}
         run: vp run build
 
       - name: Upload Pages artifact

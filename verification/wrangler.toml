@@ -1,0 +1,17 @@
+name = "yumebot-verify"
+main = "mihoyo-proxy.worker.js"
+compatibility_date = "2026-01-01"
+workers_dev = false
+
+[[routes]]
+pattern = "verify.yumeyuka.moe"
+custom_domain = true
+
+[assets]
+directory = "../webapp/dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[vars]
+ALLOWED_ORIGINS = "https://verify.yumeyuka.moe"

@@ -5,7 +5,7 @@ import {
   type RegionQuery,
 } from "../domain/login";
 
-const API_BASE = (import.meta.env.VITE_MIHOYO_API_BASE ?? "/api").replace(/\/+$/, "");
+const API_BASE = (import.meta.env.VITE_MIHOYO_API_BASE || "/api").replace(/\/+$/, "");
 const REQUEST_TIMEOUT_MILLIS = 15_000;
 
 function validRegion(item: unknown): item is Region {
