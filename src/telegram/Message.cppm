@@ -46,6 +46,7 @@ export struct Message {
     std::int64_t message_id{};
     std::optional<std::int64_t> message_thread_id{};
     std::optional<User> from{};
+    bool forwarded{false};
     UnixTime date{};
     Chat chat{};
     std::optional<std::string> text{};
@@ -63,6 +64,7 @@ export struct Message {
         if (const auto *from = json_object(json, "from")) {
             message.from = User::from_json(*from);
         }
+        message.forwarded = json_object(json, "forward_origin") != nullptr;
         message.date = json_i64(json, "date").value_or(0);
         if (const auto *chat = json_object(json, "chat")) {
             message.chat = Chat::from_json(*chat);

@@ -36,6 +36,7 @@ auto register_bot_commands(const TelegramBotClient &bot) -> void {
         BotCommand{.command = "start", .description = "获取验证引导"},
         BotCommand{.command = "ban", .description = "封禁违规用户 (仅管理员)"},
         BotCommand{.command = "pass", .description = "通过成员验证 (仅管理员)"},
+        BotCommand{.command = "cleanup", .description = "踢出无可见头像和已注销的成员（仅管理员）"},
     };
 
     const auto result = bot.set_my_commands(commands);

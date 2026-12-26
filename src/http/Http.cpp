@@ -85,6 +85,13 @@ auto HttpClient::request(const HttpRequestOptions &options) const -> HttpRespons
     const std::string body_str{options.body};
 
     CURL *const curl = easy.get();
+    if (!options.unix_socket.empty()) {
+        if (curl_easy_setopt(curl, CURLOPT_UNIX_SOCKET_PATH, options.unix_socket.c_str()) != CURLE_OK) {
+            return HttpResponse{.error = "Unix socket unavailable"};
+        }
+        curl_easy_setopt(curl, CURLOPT_PROXY, "");
+        curl_easy_setopt(curl, CURLOPT_TIMEOUT, 180L);
+    }
     curl_easy_setopt(curl, CURLOPT_URL, url_str.c_str());
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, options.follow_location ? 1L : 0L);
 

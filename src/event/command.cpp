@@ -14,6 +14,7 @@ import telegram.member;
 import telegram.message;
 import telegram.request;
 import telegram.types;
+import telegram.user;
 
 namespace {
     auto send_reply(
@@ -214,6 +215,40 @@ auto CommandHandler::handle(
 
     if (trimmed.empty()) {
         return false;
+    }
+
+    if (trimmed == "/cleanup" || trimmed.starts_with("/cleanup@")) {
+        if (message.forwarded || !message.from || message.from->is_bot) {
+            return true;
+        }
+        const auto me = bot.get_me();
+        if (!me.succeeded()) {
+            send_reply(bot, message, "暂时无法确认机器人身份，未执行清理。");
+            return true;
+        }
+        if (trimmed != "/cleanup") {
+            const auto name = std::string_view{trimmed}.substr(9);
+            if (!me.result->username || !std::ranges::equal(name, *me.result->username, [](unsigned char a, unsigned char b) {
+                    return std::tolower(a) == std::tolower(b);
+                })) {
+                return true;
+            }
+        }
+        if (message.chat.type != "group" && message.chat.type != "supergroup") {
+            send_reply(bot, message, "请在需要清理的群里使用 /cleanup。");
+        } else if (!can_restrict_members(bot, message)) {
+            send_reply(bot, message, "只有拥有限制成员权限的管理员可以使用 /cleanup。");
+        } else if (cleanup_job_.valid() && cleanup_job_.wait_for(std::chrono::seconds{0}) != std::future_status::ready) {
+            send_reply(bot, message, "已有清理任务正在执行，请稍后再试。");
+        } else {
+            const auto self = bot.get_chat_member({.chat_id = message.chat.id, .user_id = me.result->id});
+            if (!self.succeeded() || !self.result->can_restrict_members.value_or(false)) {
+                send_reply(bot, message, "请先给机器人授予限制成员权限。");
+            } else {
+                start_cleanup(bot, message);
+            }
+        }
+        return true;
     }
 
     if (trimmed.starts_with("/start")) {

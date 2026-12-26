@@ -81,6 +81,11 @@ if [ -n "${TELEGRAM_API_ID:-}" ] && [ -n "${TELEGRAM_API_HASH:-}" ]; then
         printf 'telegram_api_base_url=%s\n' "$TELEGRAM_API_BASE_URL" >>/app/config.conf
     fi
     echo "telegram-bot-api is ready at ${TELEGRAM_API_BASE_URL}"
+
+    # Keep the MTProto peer cache in memory so private groups can be resolved from updates.
+    install -d -m 700 /run/yumebot
+    TELEGRAM_API_ID="$TELEGRAM_API_ID" TELEGRAM_API_HASH="$TELEGRAM_API_HASH" \
+        /opt/roster/bin/python /app/scripts/member_roster.py &
 fi
 
 export LD_LIBRARY_PATH="/app/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"

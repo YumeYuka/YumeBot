@@ -16,6 +16,7 @@ export struct HttpRequestOptions {
     std::string body{};
     std::span<const std::pair<std::string, std::string>> headers{};
     bool follow_location{true};
+    std::string unix_socket{};
 };
 
 export class HttpClient {

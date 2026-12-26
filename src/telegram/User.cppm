@@ -55,7 +55,7 @@ export struct UserProfilePhotos {
 
     static auto from_json(const JsonValue &json) -> UserProfilePhotos {
         return UserProfilePhotos{
-            .total_count = static_cast<int>(json_i64(json, "total_count").value_or(0)),
+            .total_count = static_cast<int>(json_i64(json, "total_count").value()),
         };
     }
 };

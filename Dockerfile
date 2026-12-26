@@ -21,7 +21,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
     libcurl4 \
     musl \
+    python3-venv \
     && rm -rf /var/lib/apt/lists/*
+
+RUN python3 -m venv /opt/roster \
+ && /opt/roster/bin/pip install --no-cache-dir telethon==1.46.0 aiohttp==3.13.5
 
 # telegram-bot-api 二进制是 musl 链接的：连同 musl 版运行库一并拷入，
 # 用包装脚本把 LD_LIBRARY_PATH 限定在该进程内，避免影响主程序（glibc）。
@@ -34,6 +38,7 @@ WORKDIR /app
 COPY yumebot /app/yumebot
 COPY lib /app/lib
 COPY docker-entrypoint.sh /app/docker-entrypoint.sh
+COPY scripts/member_roster.py /app/scripts/member_roster.py
 
 RUN chmod +x /app/yumebot /app/docker-entrypoint.sh
 

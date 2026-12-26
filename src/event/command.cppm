@@ -32,6 +32,9 @@ private:
     VerificationService &verification_;
     BilibiliMessageHandler &bilibili_;
     NeteaseMessageHandler &netease_;
+    std::future<void> cleanup_job_;
+
+    auto start_cleanup(TelegramBotClient &bot, const Message &message) -> void;
 
     auto send_start_guide(
         TelegramBotClient &bot,
