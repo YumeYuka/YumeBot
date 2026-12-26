@@ -85,6 +85,9 @@ public:
 
     [[nodiscard]] auto get_chat(TelegramId chat_id) const -> TelegramResult<Chat>;
 
+    [[nodiscard]] auto set_chat_permissions(TelegramId chat_id, const ChatPermissions &permissions) const
+        -> TelegramResult<bool>;
+
     [[nodiscard]] auto get_chat_member(const GetChatMemberRequest &request) const -> TelegramResult<ChatMember>;
 
     [[nodiscard]] auto get_user_profile_photos(

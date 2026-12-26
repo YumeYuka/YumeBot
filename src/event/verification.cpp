@@ -8,6 +8,7 @@ import event.verification_payload;
 import log;
 import std;
 import telegram;
+import telegram.chat;
 import telegram.join;
 import telegram.markup;
 import telegram.member;
@@ -66,6 +67,7 @@ auto muted_permissions() -> ChatPermissions {
         .can_send_polls = false,
         .can_send_other_messages = false,
         .can_add_web_page_previews = false,
+        .can_edit_tag = false,
     };
 }
 
@@ -81,6 +83,8 @@ auto unmuted_permissions() -> ChatPermissions {
         .can_send_polls = true,
         .can_send_other_messages = true,
         .can_add_web_page_previews = true,
+        .can_react_to_messages = true,
+        .can_edit_tag = true,
         .can_invite_users = true,
     };
 }
@@ -491,11 +495,15 @@ auto VerificationService::handle_new_chat_members(
     TelegramBotClient &bot,
     const Message &message
 ) -> void {
-    if (!message.new_chat_members.has_value() || message.new_chat_members->empty()) {
+    if (!message.community_chat_joined && !message.new_chat_members.has_value()) {
         return;
     }
 
     delete_message_quietly(bot, message.chat.id, message.message_id);
+    // CommunityChatJoined identifies the community, not the member. Use chat_member for verification.
+    if (!message.new_chat_members.has_value()) {
+        return;
+    }
 
     for (const auto &member : *message.new_chat_members) {
         begin_group_verification(bot, message.chat.id, member, message.message_thread_id);
@@ -549,12 +557,14 @@ auto VerificationService::handle_callback_query(
             return;
         }
 
+        const bool approved = manual_approve_member(bot, message.chat.id, *target_user_id, operator_user_id);
         (void)bot.answer_callback_query(AnswerCallbackQueryRequest{
             .callback_query_id = query.id,
-            .text = std::string{"已通过该成员验证。"},
+            .text = approved ? "已通过该成员验证。" : "放行失败，请检查机器人的限制成员权限。",
+            .show_alert = !approved,
         });
 
-        if (manual_approve_member(bot, message.chat.id, *target_user_id, operator_user_id)) {
+        if (approved) {
             delete_message_quietly(bot, message.chat.id, message.message_id);
         }
         return;
@@ -667,12 +677,18 @@ auto VerificationService::handle_web_app_data(
             return;
         }
 
-        (void)bot.restrict_chat_member(RestrictChatMemberRequest{
+        const auto result = bot.restrict_chat_member(RestrictChatMemberRequest{
             .chat_id = pending->chat_id,
             .user_id = pending->user_id,
             .permissions = unmuted_permissions(),
             .until_date = 0,
         });
+        if (!result.succeeded()) {
+            Log::Warn("Unmute failed: chat={}, user={}, error={}",
+                      pending->chat_id, pending->user_id, result.error_text());
+            (void)bot.send_message(message.chat.id, "解除限制失败，请重试或联系群管理员。");
+            return;
+        }
         Log::Info(
             "New member verification passed: chat={}, user={}, event={}, github={}",
             pending->chat_id,

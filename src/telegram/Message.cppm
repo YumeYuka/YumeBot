@@ -53,6 +53,7 @@ export struct Message {
     std::optional<std::unique_ptr<Message>> reply_to_message{};
     std::optional<WebAppData> web_app_data{};
     std::optional<std::vector<User>> new_chat_members{};
+    bool community_chat_joined{false};
     std::optional<User> left_chat_member{};
 
     static auto from_json(const JsonValue &json) -> Message {
@@ -89,6 +90,7 @@ export struct Message {
             }
             message.new_chat_members = std::move(parsed);
         }
+        message.community_chat_joined = json_object(json, "community_chat_joined") != nullptr;
         if (const auto *left = json_object(json, "left_chat_member")) {
             message.left_chat_member = User::from_json(*left);
         }

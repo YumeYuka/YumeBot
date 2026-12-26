@@ -454,6 +454,15 @@ auto TelegramBotClient::get_chat(TelegramId chat_id) const -> TelegramResult<Cha
     return envelope_to_result<Chat>(http, [](const JsonValue &json) { return Chat::from_json(json); });
 }
 
+auto TelegramBotClient::set_chat_permissions(TelegramId chat_id, const ChatPermissions &permissions) const
+    -> TelegramResult<bool> {
+    JsonValue::Object object;
+    json_put(object, "chat_id", chat_id);
+    json_put(object, "permissions", permissions.to_json());
+    json_put(object, "use_independent_chat_permissions", true);
+    return execute_bool("setChatPermissions", JsonValue::object(std::move(object)));
+}
+
 auto TelegramBotClient::get_chat_member(const GetChatMemberRequest &request) const -> TelegramResult<ChatMember> {
     const auto headers = json_header();
     const auto http = http_.post(method_url("getChatMember"), request.to_json().dump(), headers);

@@ -7,42 +7,6 @@ import telegram.json;
 import telegram.types;
 import telegram.user;
 
-export struct ChatPermissions {
-    std::optional<bool> can_send_messages{};
-    std::optional<bool> can_send_audios{};
-    std::optional<bool> can_send_documents{};
-    std::optional<bool> can_send_photos{};
-    std::optional<bool> can_send_videos{};
-    std::optional<bool> can_send_video_notes{};
-    std::optional<bool> can_send_voice_notes{};
-    std::optional<bool> can_send_polls{};
-    std::optional<bool> can_send_other_messages{};
-    std::optional<bool> can_add_web_page_previews{};
-    std::optional<bool> can_change_info{};
-    std::optional<bool> can_invite_users{};
-    std::optional<bool> can_pin_messages{};
-    std::optional<bool> can_manage_topics{};
-
-    [[nodiscard]] auto to_json() const -> JsonValue {
-        JsonValue::Object object;
-        json_put(object, "can_send_messages", can_send_messages);
-        json_put(object, "can_send_audios", can_send_audios);
-        json_put(object, "can_send_documents", can_send_documents);
-        json_put(object, "can_send_photos", can_send_photos);
-        json_put(object, "can_send_videos", can_send_videos);
-        json_put(object, "can_send_video_notes", can_send_video_notes);
-        json_put(object, "can_send_voice_notes", can_send_voice_notes);
-        json_put(object, "can_send_polls", can_send_polls);
-        json_put(object, "can_send_other_messages", can_send_other_messages);
-        json_put(object, "can_add_web_page_previews", can_add_web_page_previews);
-        json_put(object, "can_change_info", can_change_info);
-        json_put(object, "can_invite_users", can_invite_users);
-        json_put(object, "can_pin_messages", can_pin_messages);
-        json_put(object, "can_manage_topics", can_manage_topics);
-        return JsonValue::object(std::move(object));
-    }
-};
-
 export struct ChatMember {
     std::string status{};
     User user{};
@@ -51,6 +15,7 @@ export struct ChatMember {
     std::optional<bool> can_restrict_members{};
     std::optional<bool> can_delete_messages{};
     std::optional<bool> can_invite_users{};
+    std::optional<ChatPermissions> permissions{};
 
     static auto from_json(const JsonValue &json) -> ChatMember {
         ChatMember member;
@@ -63,6 +28,9 @@ export struct ChatMember {
         member.can_restrict_members = json_bool(json, "can_restrict_members");
         member.can_delete_messages = json_bool(json, "can_delete_messages");
         member.can_invite_users = json_bool(json, "can_invite_users");
+        if (member.status == "restricted") {
+            member.permissions = ChatPermissions::from_json(json);
+        }
         return member;
     }
 };
@@ -154,6 +122,7 @@ export struct RestrictChatMemberRequest {
         json_put(object, "chat_id", chat_id);
         json_put(object, "user_id", user_id);
         json_put(object, "permissions", permissions.to_json());
+        json_put(object, "use_independent_chat_permissions", true);
         json_put(object, "until_date", until_date);
         return JsonValue::object(std::move(object));
     }

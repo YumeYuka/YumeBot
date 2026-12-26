@@ -13,8 +13,10 @@ import netease.service;
 import std;
 import telegram;
 import telegram.chat;
+import telegram.join;
 import telegram.member;
 import telegram.message;
+import telegram.types;
 import telegram.update;
 import telegram.user;
 
@@ -47,12 +49,102 @@ auto register_bot_commands(const TelegramBotClient &bot) -> void {
     }
 }
 
+struct TagSync {
+    bool enabled{false};
+    std::chrono::steady_clock::time_point retry_at{};
+    std::unordered_set<TelegramId> checked_members;
+};
+
 struct BotRuntime {
     TelegramBotClient &bot;
     const Config &config;
     VerificationService &verification;
     CommandHandler &commands;
+    std::unordered_map<TelegramId, TagSync> tags{};
 };
+
+auto matches_legacy_approval(const ChatPermissions &p) -> bool {
+    return p.can_edit_tag == false && p.can_pin_messages == false
+        && p.can_change_info == false && p.can_manage_topics == false
+        && p.can_send_messages == true && p.can_send_audios == true
+        && p.can_send_documents == true && p.can_send_photos == true
+        && p.can_send_videos == true && p.can_send_video_notes == true
+        && p.can_send_voice_notes == true && p.can_send_polls == true
+        && p.can_send_other_messages == true && p.can_add_web_page_previews == true
+        && p.can_react_to_messages == true && p.can_invite_users == true;
+}
+
+auto enable_member_tags(BotRuntime &runtime, const Chat &chat) -> void {
+    if (chat.type != "group" && chat.type != "supergroup") {
+        return;
+    }
+    auto &sync = runtime.tags[chat.id];
+    if (sync.enabled || std::chrono::steady_clock::now() < sync.retry_at) {
+        return;
+    }
+    const auto retry_at = std::chrono::steady_clock::now() + std::chrono::minutes{5};
+    auto current = runtime.bot.get_chat(chat.id);
+    if (!current.succeeded() || !current.result->permissions
+        || !current.result->permissions->can_send_messages.has_value()) {
+        sync.retry_at = retry_at;
+        Log::Warn("Cannot read group permissions: chat={}, error={}", chat.id,
+                  current.description.value_or("missing permissions"));
+        return;
+    }
+
+    auto &permissions = *current.result->permissions;
+    if (!permissions.can_edit_tag.value_or(permissions.can_pin_messages.value_or(false))) {
+        permissions.can_edit_tag = true;
+        const auto result = runtime.bot.set_chat_permissions(chat.id, permissions);
+        if (!result.succeeded()) {
+            sync.retry_at = retry_at;
+            Log::Warn("Cannot enable member tags: chat={}, error={}", chat.id, result.error_text());
+            return;
+        }
+        Log::Info("Enabled member tags: chat={}", chat.id);
+    }
+    sync.enabled = true;
+}
+
+auto restore_legacy_tag_permission(BotRuntime &runtime, const Message &message) -> void {
+    if (message.chat.type != "supergroup" || !message.from || message.from->is_bot) {
+        return;
+    }
+    const auto chat_id = message.chat.id;
+    const auto user_id = message.from->id;
+    auto &sync = runtime.tags.at(chat_id);
+    if (!sync.enabled || sync.checked_members.contains(user_id) || std::chrono::steady_clock::now() < sync.retry_at) {
+        return;
+    }
+
+    // The Bot API has no member list. Only migrate the old permanent verification override.
+    auto current = runtime.bot.get_chat_member({.chat_id = chat_id, .user_id = user_id});
+    if (!current.succeeded()) {
+        sync.retry_at = std::chrono::steady_clock::now() + std::chrono::minutes{1};
+        Log::Warn("Cannot read member permissions: chat={}, user={}, error={}", chat_id, user_id, current.error_text());
+        return;
+    }
+    auto &member = *current.result;
+    if (member.is_member == true && member.until_date == 0 && member.permissions
+        && matches_legacy_approval(*member.permissions)) {
+        member.permissions->can_edit_tag = true;
+        const auto result = runtime.bot.restrict_chat_member({
+            .chat_id = chat_id,
+            .user_id = user_id,
+            .permissions = *member.permissions,
+            .until_date = 0,
+        });
+        if (!result.succeeded()) {
+            sync.retry_at = std::chrono::steady_clock::now() + std::chrono::minutes{1};
+            Log::Warn("Cannot restore member tag: chat={}, user={}, error={}", chat_id, user_id, result.error_text());
+            return;
+        }
+    }
+    if (sync.checked_members.size() >= 10000) {
+        sync.checked_members.clear();
+    }
+    sync.checked_members.insert(user_id);
+}
 
 auto user_label(const User &user) -> std::string {
     if (user.username.has_value() && !user.username->empty()) {
@@ -138,6 +230,10 @@ auto log_incoming_update(const Update &update) -> void {
 
     const auto &message = *update.message;
     const auto from = message.from.has_value() ? user_label(*message.from) : std::string{"unknown"};
+    if (message.community_chat_joined) {
+        Log::Info("recv community_chat_joined chat={} from={}", chat_label(message.chat), from);
+        return;
+    }
     if (message.new_chat_members.has_value()) {
         Log::Info(
             "recv new_chat_members chat={} from={} count={}",
@@ -170,16 +266,23 @@ auto log_incoming_update(const Update &update) -> void {
 auto handle_update(BotRuntime &runtime, const Update &update) -> void {
     log_incoming_update(update);
     if (update.chat_join_request.has_value()) {
+        enable_member_tags(runtime, update.chat_join_request->chat);
         runtime.verification.handle_chat_join_request(runtime.bot, *update.chat_join_request);
         return;
     }
 
     if (update.chat_member.has_value()) {
+        enable_member_tags(runtime, update.chat_member->chat);
         runtime.verification.handle_chat_member(runtime.bot, *update.chat_member);
         return;
     }
 
     if (update.my_chat_member.has_value()) {
+        const auto &mine = *update.my_chat_member;
+        runtime.tags.erase(mine.chat.id);
+        if (mine.new_chat_member.can_restrict_members.value_or(false)) {
+            enable_member_tags(runtime, mine.chat);
+        }
         return;
     }
 
@@ -193,7 +296,8 @@ auto handle_update(BotRuntime &runtime, const Update &update) -> void {
     }
 
     const auto &message = *update.message;
-    if (message.new_chat_members.has_value() && !message.new_chat_members->empty()) {
+    enable_member_tags(runtime, message.chat);
+    if (message.community_chat_joined || (message.new_chat_members && !message.new_chat_members->empty())) {
         runtime.verification.handle_new_chat_members(runtime.bot, message);
         return;
     }
@@ -208,6 +312,7 @@ auto handle_update(BotRuntime &runtime, const Update &update) -> void {
         return;
     }
 
+    restore_legacy_tag_permission(runtime, message);
     (void)runtime.commands.handle(runtime.bot, runtime.config, message);
 }
 
