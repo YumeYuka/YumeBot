@@ -301,11 +301,28 @@ auto CommandHandler::send_start_guide(
         return;
     }
 
+    if (!message.from) {
+        return;
+    }
+    const auto pending = pending_.find_by_user_id(message.from->id);
+    if (!pending) {
+        send_reply(bot, message, "当前没有待验证的入群申请。请从群里的验证提示重新进入。");
+        return;
+    }
+    auto url = config.mini_app_url();
+    const auto hash = url.find('#');
+    const auto query_start = url.find('?');
+    const auto separator = query_start != std::string::npos && query_start < hash ? '&' : '?';
+    auto query = separator + std::string{"verification_challenge="} + pending->ssh_challenge;
+    if (pending->expires_at_millis) {
+        query += "&verification_expires_at=" + std::to_string(*pending->expires_at_millis);
+    }
+    url.insert(hash == std::string::npos ? url.size() : hash, query);
     send_reply(
         bot,
         message,
-        "请点击下方按钮打开验证页面，完成验证后会自动解除群内发言限制。",
-        markup_.verification_keyboard(config.mini_app_url())
+        "请用下方聊天键盘的按钮打开验证页面。提交后，请在这里查看机器人的处理结果。",
+        markup_.verification_keyboard(url)
     );
 }
 

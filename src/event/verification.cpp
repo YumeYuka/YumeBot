@@ -1,6 +1,7 @@
 module event.verification;
 
 import config;
+import event.github_verification;
 import event.markup;
 import event.pending;
 import event.profile_screen;
@@ -304,14 +305,14 @@ auto profile_screen_and_block(
     return true;
 }
 
-auto send_self_deleting_status(TelegramBotClient &bot, TelegramId chat_id, std::string text) -> void {
-    const auto status = bot.send_message(SendMessageRequest{
+auto send_final_status(TelegramBotClient &bot, TelegramId chat_id, std::string text) -> void {
+    const auto result = bot.send_message(SendMessageRequest{
         .chat_id = chat_id,
         .text = std::move(text),
         .reply_markup = ReplyKeyboardRemove{},
     });
-    if (status.succeeded()) {
-        delete_message_quietly(bot, chat_id, status.result->message_id);
+    if (!result.succeeded()) {
+        Log::Warn("Verification status delivery failed: chat={}, error={}", chat_id, result.error_text());
     }
 }
 
@@ -429,7 +430,7 @@ auto VerificationService::begin_group_verification(
     std::optional<std::int64_t> message_thread_id
 ) -> void {
     pending_.record_user(member);
-    if (member.is_bot || pending_.consume_approved(member.id)) {
+    if (member.is_bot || pending_.consume_approved(chat_id, member.id)) {
         return;
     }
     if (pending_.find_by_user_id(member.id).has_value()) {
@@ -500,8 +501,8 @@ auto VerificationService::handle_new_chat_members(
     }
 
     delete_message_quietly(bot, message.chat.id, message.message_id);
-    // CommunityChatJoined identifies the community, not the member. Use chat_member for verification.
-    if (!message.new_chat_members.has_value()) {
+    // Supergroups can emit both updates for the same join. Only chat_member starts verification.
+    if (message.chat.type == "supergroup" || !message.new_chat_members.has_value()) {
         return;
     }
 
@@ -514,8 +515,18 @@ auto VerificationService::handle_chat_member(
     TelegramBotClient &bot,
     const ChatMemberUpdated &update
 ) -> void {
+    if (update.chat.type != "supergroup") {
+        return;
+    }
+    const auto user_id = update.new_chat_member.user.id;
     if (!is_in_chat(update.old_chat_member) && is_in_chat(update.new_chat_member)) {
         begin_group_verification(bot, update.chat.id, update.new_chat_member.user, {});
+    } else if (is_in_chat(update.old_chat_member) && !is_in_chat(update.new_chat_member)) {
+        (void)pending_.consume_approved(update.chat.id, user_id);
+        if (const auto pending = pending_.find_by_user_id(user_id); pending && pending->chat_id == update.chat.id) {
+            pending_.remove_by_user_id(user_id);
+            cleanup_prompt_messages(bot, *pending);
+        }
     }
 }
 
@@ -611,7 +622,7 @@ auto VerificationService::handle_web_app_data(
     TelegramBotClient &bot,
     const Message &message
 ) -> void {
-    if (!message.from.has_value() || !message.web_app_data.has_value()) {
+    if (message.chat.type != "private" || !message.from.has_value() || !message.web_app_data.has_value()) {
         return;
     }
 
@@ -638,19 +649,23 @@ auto VerificationService::handle_web_app_data(
 
     const auto user_id = message.from->id;
     const auto pending = pending_.find_by_user_id(user_id);
+    delete_message_quietly(bot, message.chat.id, message.message_id);
     if (!pending.has_value()) {
-        delete_message_quietly(bot, message.chat.id, message.message_id);
-        send_self_deleting_status(bot, message.chat.id, "没有找到待审批的入群申请。");
+        send_final_status(bot, message.chat.id, "没有找到待验证的入群申请。");
+        return;
+    }
+    if (payload.challenge != pending->ssh_challenge) {
+        (void)bot.send_message(message.chat.id, "验证页面已失效。请在机器人私聊中发送 /start，重新打开验证页面。");
         return;
     }
 
+    const auto submitted_at = message.date > 0 ? message.date * 1000 : now_millis();
     if (pending->expires_at_millis.has_value()
-        && *pending->expires_at_millis <= now_millis()) {
+        && *pending->expires_at_millis <= submitted_at) {
         pending_.remove_by_user_id(user_id);
         cleanup_prompt_messages(bot, *pending);
-        delete_message_quietly(bot, message.chat.id, message.message_id);
         reject_timed_out_request(bot, *pending);
-        send_self_deleting_status(bot, message.chat.id, "验证已超时，请重新申请加入后重试。");
+        send_final_status(bot, message.chat.id, "验证已超时，请重新申请加入后重试。");
         Log::Info(
             "Expired verification rejected: userId={}, testOnly={}",
             pending->user_id,
@@ -659,21 +674,40 @@ auto VerificationService::handle_web_app_data(
         return;
     }
 
+    if (payload.is_github_event() && !pending->verified_github_username.empty()) {
+        payload.github_username = pending->verified_github_username;
+    } else if (payload.is_github_event()) {
+        if (!payload.github_username || !payload.ssh_signature) {
+            (void)bot.send_message(message.chat.id, "缺少 GitHub SSH 签名，请重新打开验证页面后提交。");
+            return;
+        }
+        const auto proof = verify_github_signature(
+            *payload.github_username, pending->ssh_challenge, *payload.ssh_signature
+        );
+        if (proof != GitHubVerification::verified) {
+            (void)bot.send_message(message.chat.id, proof == GitHubVerification::unavailable
+                ? "暂时无法从 GitHub 获取公钥或完成验签，请稍后重试。"
+                : "GitHub SSH 签名未通过，请检查用户名和签名后重试。");
+            return;
+        }
+        // Preserve proof across a failed Telegram operation so the timeout cannot kick this user.
+        pending_.confirm_ssh_proof(user_id, *payload.github_username);
+    }
+
     if (pending->needs_unmute_on_success) {
         const auto current = bot.get_chat_member(GetChatMemberRequest{
             .chat_id = pending->chat_id,
             .user_id = pending->user_id,
         });
-        if (current.succeeded() && current.result->status == "kicked") {
+        if (current.succeeded() && !is_in_chat(*current.result)) {
             Log::Warn(
-                "User was banned during verification: chat={}, user={}",
+                "User left or was banned during verification: chat={}, user={}",
                 pending->chat_id,
                 pending->user_id
             );
             pending_.remove_by_user_id(user_id);
             cleanup_prompt_messages(bot, *pending);
-            delete_message_quietly(bot, message.chat.id, message.message_id);
-            send_self_deleting_status(bot, message.chat.id, "您已被管理员封禁，无法解除限制。");
+            send_final_status(bot, message.chat.id, "您已离开群组或被封禁，无法解除限制。");
             return;
         }
 
@@ -683,10 +717,11 @@ auto VerificationService::handle_web_app_data(
             .permissions = unmuted_permissions(),
             .until_date = 0,
         });
-        if (!result.succeeded()) {
+        if (!result.succeeded() || !*result.result) {
             Log::Warn("Unmute failed: chat={}, user={}, error={}",
                       pending->chat_id, pending->user_id, result.error_text());
-            (void)bot.send_message(message.chat.id, "解除限制失败，请重试或联系群管理员。");
+            (void)bot.send_message(message.chat.id,
+                "解除限制失败。请在私聊发送 /start 后重新提交，或联系群管理员。");
             return;
         }
         Log::Info(
@@ -697,11 +732,18 @@ auto VerificationService::handle_web_app_data(
             payload.github_username.value_or("")
         );
     } else if (!pending->test_only) {
-        (void)bot.approve_chat_join_request(ApproveChatJoinRequest{
+        const auto result = bot.approve_chat_join_request(ApproveChatJoinRequest{
             .chat_id = pending->chat_id,
             .user_id = pending->user_id,
         });
-        pending_.mark_approved(pending->user_id);
+        if (!result.succeeded() || !*result.result) {
+            Log::Warn("Join request approval failed: chat={}, user={}, error={}",
+                      pending->chat_id, pending->user_id, result.error_text());
+            (void)bot.send_message(message.chat.id,
+                "Telegram 入群审批失败。请在私聊发送 /start 后重新提交，或联系群管理员。");
+            return;
+        }
+        pending_.mark_approved(pending->chat_id, pending->user_id);
         Log::Info(
             "Join request approved: chat={}, user={}, event={}, github={}",
             pending->chat_id,
@@ -721,7 +763,6 @@ auto VerificationService::handle_web_app_data(
 
     pending_.remove_by_user_id(user_id);
     cleanup_prompt_messages(bot, *pending);
-    delete_message_quietly(bot, message.chat.id, message.message_id);
 
     std::string status_text;
     if (pending->test_only) {
@@ -732,14 +773,7 @@ auto VerificationService::handle_web_app_data(
         status_text = "验证通过，已同意入群。";
     }
 
-    const auto status = bot.send_message(SendMessageRequest{
-        .chat_id = message.chat.id,
-        .text = status_text,
-        .reply_markup = ReplyKeyboardRemove{},
-    });
-    if (pending->needs_unmute_on_success && status.succeeded()) {
-        delete_message_quietly(bot, message.chat.id, status.result->message_id);
-    }
+    send_final_status(bot, message.chat.id, std::move(status_text));
 
     Log::Info(
         "Verification completed: userId={}, event={}, github={}, testOnly={}",
@@ -812,6 +846,24 @@ auto VerificationService::manual_approve_member(
     TelegramId target_user_id,
     std::optional<TelegramId> admin_id
 ) -> bool {
+    const auto pending = pending_.find_by_user_id(target_user_id);
+    const bool matches_chat = pending && pending->chat_id == chat_id;
+    if (matches_chat && !pending->needs_unmute_on_success && !pending->test_only) {
+        const auto result = bot.approve_chat_join_request(ApproveChatJoinRequest{
+            .chat_id = chat_id,
+            .user_id = target_user_id,
+        });
+        if (!result.succeeded() || !*result.result) {
+            return false;
+        }
+        pending_.mark_approved(chat_id, target_user_id);
+        pending_.remove_by_user_id(target_user_id);
+        cleanup_prompt_messages(bot, *pending);
+        Log::Info("Join request manually approved: chat={}, user={}, admin={}",
+                  chat_id, target_user_id, admin_id.value_or(0));
+        return true;
+    }
+
     const auto current = bot.get_chat_member(GetChatMemberRequest{
         .chat_id = chat_id,
         .user_id = target_user_id,
@@ -832,20 +884,13 @@ auto VerificationService::manual_approve_member(
         .permissions = unmuted_permissions(),
         .until_date = 0,
     });
-    if (!result.succeeded()) {
+    if (!result.succeeded() || !*result.result) {
         return false;
     }
 
-    if (const auto pending = pending_.find_by_user_id(target_user_id)) {
-        if (!pending->needs_unmute_on_success && !pending->test_only) {
-            (void)bot.approve_chat_join_request(ApproveChatJoinRequest{
-                .chat_id = pending->chat_id,
-                .user_id = target_user_id,
-            });
-            pending_.mark_approved(target_user_id);
-        }
-        cleanup_prompt_messages(bot, *pending);
+    if (matches_chat) {
         pending_.remove_by_user_id(target_user_id);
+        cleanup_prompt_messages(bot, *pending);
     }
 
     Log::Info(

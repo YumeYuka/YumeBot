@@ -33,6 +33,10 @@ auto VerificationPayload::is_verified_event() const -> bool {
     return type.has_value() && *type == "github_join_verification";
 }
 
+auto VerificationPayload::is_github_event() const -> bool {
+    return event == "github_join_request_verified" || type == "github_join_verification";
+}
+
 auto VerificationPayload::from_json_string(std::string_view data) -> VerificationPayload {
     const auto json = JsonValue::parse(data);
     VerificationPayload payload;
@@ -42,6 +46,8 @@ auto VerificationPayload::from_json_string(std::string_view data) -> Verificatio
     payload.event = json_string(json, "event");
     payload.type = json_string(json, "type");
     payload.github_username = json_string(json, "githubUsername");
+    payload.challenge = json_string(json, "challenge");
+    payload.ssh_signature = json_string(json, "sshSignature");
     if (const auto score = json_i64(json, "quizScore")) {
         payload.quiz_score = static_cast<int>(*score);
     }

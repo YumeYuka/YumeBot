@@ -21,6 +21,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
     libcurl4 \
     musl \
+    openssh-client \
     python3-venv \
     && rm -rf /var/lib/apt/lists/*
 

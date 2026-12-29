@@ -1,35 +1,19 @@
-import { useEffect, useState } from "react";
-import { useVerificationStore } from "../../stores/verification";
-import {
-  fetchGitHubPublicKeys,
-  isValidGitHubUsername,
-  normalizeUsername,
-} from "../../services/githubKeys";
-import {
-  getTelegramLaunchUser,
-  getTelegramStartParam,
-  sendTelegramVerification,
-} from "../../services/telegramMiniApp";
-import { parseSshSignature, SSH_SIGNATURE_BEGIN, verifySshSignature } from "../../domain/ssh";
+import { useState } from "react";
+import { isValidGitHubUsername, normalizeUsername } from "../../services/githubKeys";
+import { getVerificationSession, sendTelegramVerification } from "../../services/telegramMiniApp";
 import { CodeBlock, CodeGroup, Steps, Tooltip } from "@mintlify/components";
 import VerifierLayout from "./VerifierLayout";
 import VerificationButton from "./VerificationButton";
 import type { VerifierProps } from "./types";
 
-const DEFAULT_VALIDITY_MINUTES = 10;
-const MILLISECONDS_PER_MINUTE = 60_000;
+const SSH_SIGNATURE_BEGIN = "-----BEGIN SSH SIGNATURE-----";
 
-export default function SshSignatureVerifier({
-  title,
-  onVerified,
-  verified,
-  verifierSelector,
-}: VerifierProps) {
-  const { challenge, challengeCreatedAt, generateChallenge } = useVerificationStore();
+export default function SshSignatureVerifier({ title, verifierSelector }: VerifierProps) {
+  const { challenge } = getVerificationSession();
 
   const [githubUsername, setGithubUsername] = useState("");
   const [signature, setSignature] = useState("");
-  const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
+  const [status, setStatus] = useState<"idle" | "submitted" | "error">("idle");
   const [statusText, setStatusText] = useState("");
 
   const normalizedUsername = normalizeUsername(githubUsername);
@@ -41,60 +25,24 @@ export default function SshSignatureVerifier({
   const signingCommand = `echo "${challenge}" | ssh-keygen -Y sign -f ~/.ssh/id_ed25519 -n file -`;
   const signingCommandPowerShell = `"${challenge}" | ssh-keygen -Y sign -f $HOME/.ssh/id_ed25519 -n file -`;
 
-  useEffect(() => {
-    generateChallenge();
-  }, [generateChallenge]);
-
   const canVerify =
     normalizedUsername.length > 0 &&
     !hasUsernameFormatError &&
     !hasSignatureFormatError &&
     signature.trim().length > 0 &&
     Boolean(challenge) &&
-    status !== "loading";
+    status !== "submitted";
 
-  const verifySignature = async () => {
+  const submitSignature = () => {
     try {
-      const validityMs = DEFAULT_VALIDITY_MINUTES * MILLISECONDS_PER_MINUTE;
-      if (!challengeCreatedAt || Date.now() - challengeCreatedAt > validityMs) {
-        throw new Error("随机内容已过期，请重新生成");
-      }
-
-      setStatus("loading");
-      setStatusText("验证中");
-
-      const keys = await fetchGitHubPublicKeys(normalizedUsername);
-      setGithubUsername(normalizedUsername);
-
-      const parsedSignature = parseSshSignature(signature);
-      let isValid = false;
-
-      for (const key of keys) {
-        isValid =
-          (await verifySshSignature(key, parsedSignature, challenge)) ||
-          (await verifySshSignature(key, parsedSignature, `${challenge}\n`)) ||
-          (await verifySshSignature(key, parsedSignature, `${challenge}\r\n`));
-        if (isValid) break;
-      }
-
-      if (!isValid) {
-        throw new Error("签名校验未通过");
-      }
-
-      const telegramUser = getTelegramLaunchUser();
       sendTelegramVerification({
         schemaVersion: 1,
         event: "github_join_request_verified",
         githubUsername: normalizedUsername,
-        challenge,
-        verifiedAt: new Date().toISOString(),
-        telegramStartParam: getTelegramStartParam(),
-        telegramUserId: telegramUser ? String(telegramUser.id) : undefined,
+        sshSignature: signature.trim().replace(/\r\n/g, "\n"),
       });
 
-      onVerified();
-      setStatus("idle");
-      setStatusText("");
+      setStatus("submitted");
     } catch (error) {
       setStatus("error");
       setStatusText(error instanceof Error ? error.message : "签名校验失败");
@@ -105,7 +53,7 @@ export default function SshSignatureVerifier({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        void verifySignature();
+        if (canVerify) submitSignature();
       }}
     >
       <VerifierLayout
@@ -113,9 +61,8 @@ export default function SshSignatureVerifier({
         verifierSelector={verifierSelector}
         intro={
           <>
-            使用 GitHub 账号绑定的 SSH
-            密钥对页面生成的随机挑战进行签名，签名验证通过即可证明你拥有该 GitHub
-            账号。开始前请先完成
+            使用 GitHub 账号绑定的 SSH 密钥对机器人提供的挑战进行签名，签名验证通过即可证明你拥有该
+            GitHub 账号。开始前请先完成
             <Tooltip
               title="SSH 环境配置"
               description="开始验证前，请先确认你已在本机生成 SSH 密钥，并将公钥添加到 GitHub 账号"
@@ -144,18 +91,20 @@ export default function SshSignatureVerifier({
 
         <Steps.Item title="用 SSH 私钥签名随机挑战">
           <p className="field-help">
-            下方命令已包含当前随机挑战（10
-            分钟内有效，过期请刷新页面重新生成）。请将命令中的私钥路径替换为你本机真实的 SSH
-            私钥路径，在终端执行后复制终端输出的签名结果。
+            {challenge
+              ? "请在入群验证时限内执行下方命令。将私钥路径替换为你本机的 SSH 私钥路径，然后复制终端输出的签名。"
+              : "请从机器人私聊的聊天键盘点「打开验证页面」获取挑战。"}
           </p>
-          <CodeGroup dropdown initialSelectedTab={0}>
-            <CodeBlock filename="Bash" icon="terminal" language="bash">
-              {signingCommand}
-            </CodeBlock>
-            <CodeBlock filename="PowerShell" icon="terminal" language="powershell">
-              {signingCommandPowerShell}
-            </CodeBlock>
-          </CodeGroup>
+          {challenge && (
+            <CodeGroup dropdown initialSelectedTab={0}>
+              <CodeBlock filename="Bash" icon="terminal" language="bash">
+                {signingCommand}
+              </CodeBlock>
+              <CodeBlock filename="PowerShell" icon="terminal" language="powershell">
+                {signingCommandPowerShell}
+              </CodeBlock>
+            </CodeGroup>
+          )}
         </Steps.Item>
 
         <Steps.Item title="粘贴 SSH 签名结果">
@@ -172,13 +121,9 @@ export default function SshSignatureVerifier({
         </Steps.Item>
 
         <Steps.Item title="提交验证">
-          <p className="field-help">确认用户名和签名无误后提交验证。</p>
-          <VerificationButton
-            verified={verified}
-            checking={status === "loading"}
-            canVerify={canVerify}
-          >
-            验证签名
+          <p className="field-help">提交后，请在机器人私聊中查看验签和入群结果。</p>
+          <VerificationButton verified={false} checking={false} canVerify={canVerify}>
+            {status === "submitted" ? "已提交" : "提交签名"}
           </VerificationButton>
           {status === "error" && <p className="error-text">{statusText}</p>}
         </Steps.Item>

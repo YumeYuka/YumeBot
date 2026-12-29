@@ -321,8 +321,6 @@ auto poll_updates(BotRuntime &runtime) -> void {
     std::optional<std::int64_t> next_offset;
 
     while (true) {
-        runtime.verification.expire_pending_verifications(runtime.bot);
-
         GetUpdatesRequest request;
         request.offset = next_offset;
         request.timeout = k_polling_timeout_seconds;
@@ -339,6 +337,7 @@ auto poll_updates(BotRuntime &runtime) -> void {
             continue;
         }
 
+        bool drained = !request.limit || result.result->size() < static_cast<std::size_t>(*request.limit);
         for (const auto &update : *result.result) {
             bool handled = true;
             try {
@@ -351,9 +350,14 @@ auto poll_updates(BotRuntime &runtime) -> void {
             if (handled) {
                 next_offset = update.update_id + 1;
             } else {
+                drained = false;
                 std::this_thread::sleep_for(k_transient_backoff);
                 break;
             }
+        }
+        // Process queued submissions before expiring a request whose deadline has passed.
+        if (drained) {
+            runtime.verification.expire_pending_verifications(runtime.bot);
         }
     }
 }

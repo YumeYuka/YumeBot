@@ -13,6 +13,8 @@ export struct PendingJoinRequest {
     std::optional<TelegramId> guide_chat_id{};
     std::optional<std::int64_t> guide_message_id{};
     std::optional<std::int64_t> expires_at_millis{};
+    std::string ssh_challenge;
+    std::string verified_github_username;
     bool needs_unmute_on_success{false};
     bool test_only{false};
 };
@@ -27,9 +29,11 @@ public:
 
     auto remove_by_user_id(TelegramId user_id) -> void;
 
-    auto mark_approved(TelegramId user_id) -> void;
+    auto confirm_ssh_proof(TelegramId user_id, const std::string &github_username) -> void;
 
-    [[nodiscard]] auto consume_approved(TelegramId user_id) -> bool;
+    auto mark_approved(TelegramId chat_id, TelegramId user_id) -> void;
+
+    [[nodiscard]] auto consume_approved(TelegramId chat_id, TelegramId user_id) -> bool;
 
     auto record_user(const User &user) -> void;
 
@@ -38,5 +42,5 @@ public:
 private:
     std::unordered_map<TelegramId, PendingJoinRequest> by_user_id_;
     std::unordered_map<std::string, TelegramId> username_to_user_id_;
-    std::unordered_set<TelegramId> approved_user_ids_;
+    std::set<std::pair<TelegramId, TelegramId>> approved_members_;
 };

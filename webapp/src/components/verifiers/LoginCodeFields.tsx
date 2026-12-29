@@ -36,7 +36,10 @@ export default function LoginCodeFields({
   return (
     <>
       {verified ? (
-        <h3 className="otp-success-title">验证成功</h3>
+        <>
+          <h3 className="otp-success-title">角色验证成功</h3>
+          <p className="field-help">如需入群，请从机器人私聊的聊天键盘打开验证页面。</p>
+        </>
       ) : (
         <>
           <p className="field-help" role="status">

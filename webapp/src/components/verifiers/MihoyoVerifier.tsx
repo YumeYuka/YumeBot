@@ -12,7 +12,7 @@ import {
 } from "../../domain/login";
 import { checkCode, loadRegions, MihoyoError, preCheck, sendCode } from "../../services/mihoyo";
 import { geetestConfig, verifyGeetest } from "../../services/geetest";
-import { sendTelegramVerification } from "../../services/telegramMiniApp";
+import { getVerificationSession, sendTelegramVerification } from "../../services/telegramMiniApp";
 import mailboxDemo from "../../assets/mailbox-demo.png";
 import OtpInput from "../OtpInput";
 import VerifierDropdown from "./VerifierDropdown";
@@ -33,7 +33,7 @@ const serverHints: Record<string, string> = {
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
-type Status = "idle" | "prechecking" | "captcha" | "sending" | "checking";
+type Status = "idle" | "prechecking" | "captcha" | "sending" | "checking" | "submitted";
 
 function messageOf(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback;
@@ -208,14 +208,17 @@ export default function MihoyoVerifier({
       ) {
         throw new MihoyoError("验证结果与填写的角色信息不一致，请重试。");
       }
+      const { challenge } = getVerificationSession();
+      if (challenge) {
+        sendTelegramVerification(completionEvent());
+      }
       taskRef.current = null;
-      setStatus("idle");
+      setStatus(challenge ? "submitted" : "idle");
       setCodeSent(false);
       setCode("");
       setError("");
       setCooldown(0);
-      sendTelegramVerification(completionEvent());
-      onVerified();
+      if (!challenge) onVerified();
     } catch (caught) {
       if (controller.signal.aborted) return;
       taskRef.current = null;
@@ -388,27 +391,33 @@ export default function MihoyoVerifier({
             )}
           </Steps.Item>
           <Steps.Item title={codeSent ? "输入验证码" : ""}>
-            <LoginCodeFields
-              sendLabel={sendLabel}
-              canSend={!locked && cooldown === 0 && fieldsValid}
-              verified={verified}
-              canVerify={!locked && codeValid}
-              checking={status === "checking"}
-              onResend={() => void handleRequestCode()}
-              help={helpButton}
-            >
-              {codeSent && (
-                <OtpInput
-                  value={code}
-                  onChange={(value) => {
-                    setCode(value);
-                    setError("");
-                  }}
-                  disabled={busy}
-                  autoFocus
-                />
-              )}
-            </LoginCodeFields>
+            {status === "submitted" ? (
+              <p className="field-help" role="status">
+                已提交，请在机器人私聊中查看入群结果。
+              </p>
+            ) : (
+              <LoginCodeFields
+                sendLabel={sendLabel}
+                canSend={!locked && cooldown === 0 && fieldsValid}
+                verified={verified}
+                canVerify={!locked && codeValid}
+                checking={status === "checking"}
+                onResend={() => void handleRequestCode()}
+                help={helpButton}
+              >
+                {codeSent && (
+                  <OtpInput
+                    value={code}
+                    onChange={(value) => {
+                      setCode(value);
+                      setError("");
+                    }}
+                    disabled={busy}
+                    autoFocus
+                  />
+                )}
+              </LoginCodeFields>
+            )}
             {feedback}
           </Steps.Item>
         </VerifierLayout>
